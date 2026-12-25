@@ -82,15 +82,15 @@
   <div class="stat" id="popStat" style="color:#4ade80;">Pop: 500 | Army: 15/20</div><button onclick="setBorderGuards()" id="guardBtn" style="border-color:#38bdf8; color:#38bdf8; padding:3px 7px;">🛡️ Guard: 6/15</button>
   <div class="stat" id="milStat" style="color:#38bdf8;">🚜2 ✈️2</div>
   <div class="stat" id="landStat" style="color:#94a3b8;">12K px</div>
-  <button id="recBtn" onclick="recordViralClip()" style="background:#991b1b; border-color:#facc15; padding:3px 7px;">🔴 REC 15s</button><button onclick="openStockMarket()" style="border-color:#4ade80; color:#4ade80; padding:3px 6px;">📈 Stocks</button><button onclick="openSpaceAgency()" style="border-color:#38bdf8; color:#38bdf8; padding:3px 6px;">🚀 Space</button><button onclick="openResearchLab()" style="border-color:#c084fc; color:#c084fc; padding:3px 6px;">🎓 Tech</button><button onclick="openWorldCup()" style="border-color:#facc15; color:#facc15; padding:3px 6px;">🏆 Cup</button><button onclick="openTvStudio()" id="tvHudBtn" style="background:#991b1b; border-color:#ef4444; color:#fff; padding:3px 8px;">📺 Live TV</button><button onclick="openModEditor()" style="border-color:#c084fc; padding:3px 7px;">🛠️ Mod</button><button onclick="goLandscape()" style="padding:3px 6px;">Full</button>
+  <button id="recBtn" onclick="recordViralClip()" style="background:#991b1b; border-color:#facc15; padding:3px 7px;">🔴 REC 15s</button><button onclick="openStockMarket()" style="border-color:#4ade80; color:#4ade80; padding:3px 6px;">📈 Stocks</button><button onclick="openSpaceAgency()" style="border-color:#38bdf8; color:#38bdf8; padding:3px 6px;">🚀 Space</button><button onclick="openBeliefModal()" style="border-color:#fde047; color:#fde047; padding:3px 6px;">🕊️ Belief</button><button id="avatarToggleBtn" onclick="toggleAvatarMode()" style="border-color:#f97316; color:#f97316; padding:3px 6px;">🕹️ Avatar: OFF</button><button id="bgmBtn" onclick="toggleMusic()" style="border-color:#34d399; color:#34d399; padding:3px 6px;">🎵 Music: OFF</button><button onclick="openResearchLab()" style="border-color:#c084fc; color:#c084fc; padding:3px 6px;">🎓 Tech</button><button onclick="openWorldCup()" style="border-color:#facc15; color:#facc15; padding:3px 6px;">🏆 Cup</button><button onclick="openTvStudio()" id="tvHudBtn" style="background:#991b1b; border-color:#ef4444; color:#fff; padding:3px 8px;">📺 Live TV</button><button onclick="openModEditor()" style="border-color:#c084fc; padding:3px 7px;">🛠️ Mod</button><button onclick="goLandscape()" style="padding:3px 6px;">Full</button>
 </div>
 <div id="newsTicker"></div>
-<div id="disasterBar" style="display:none; position:fixed; top:72px; left:50%; transform:translateX(-50%); background:rgba(3,105,161,0.96); border:2px solid #38bdf8; padding:5px 12px; border-radius:9px; z-index:48; font-size:11px; font-weight:bold; align-items:center; gap:8px;">
+<div id="disasterBar" style="display:none; position:fixed; top:100px; left:50%; transform:translateX(-50%); background:rgba(3,105,161,0.96); border:2px solid #38bdf8; padding:5px 12px; border-radius:9px; z-index:48; font-size:11px; font-weight:bold; align-items:center; gap:8px;">
   <span id="disasterText">🌊 FLOOD ALERT! Citizens stranded!</span>
   <button onclick="dispatchRescueChopper()" style="background:#15803d; border-color:#4ade80; padding:4px 9px;">🚁 Send Rescue Chopper</button>
 </div>
 
-<div id="threatBar" style="display:none; position:fixed; top:66px; left:50%; transform:translateX(-50%); background:rgba(15,23,42,0.95); border:1px solid #ef4444; padding:4px 10px; border-radius:9px; z-index:48; font-size:11px; font-weight:bold; align-items:center; gap:6px; flex-wrap:wrap; justify-content:center;">
+<div id="threatBar" style="display:none; position:fixed; top:64px; left:50%; transform:translateX(-50%); background:rgba(15,23,42,0.95); border:1px solid #ef4444; padding:4px 10px; border-radius:9px; z-index:48; font-size:11px; font-weight:bold; align-items:center; gap:6px; flex-wrap:wrap; justify-content:center;">
   <span id="threatLocText">🚨 Terrorist Detected!</span>
   <button onclick="locateThreat()" style="background:#1e293b; border-color:#fde047; padding:3px 7px;">📍 Locate</button>
   <button onclick="dispatchPoliceToThreat()" style="background:#1d4ed8; border-color:#38bdf8; padding:3px 7px;">🚓 Send Police</button>
@@ -247,6 +247,20 @@
   </div>
 </div>
 
+
+<div id="beliefModal" class="modal" style="z-index:76; border-color:#fde047;">
+  <div style="display:flex; justify-content:space-between; border-bottom:1px solid #334155; padding-bottom:5px;">
+    <b style="color:#fde047;">🕊️ National Culture, Faith & Rationalist Policy</b>
+    <span onclick="toggleModal('beliefModal')" style="color:#ef4444; font-weight:bold;">✖</span>
+  </div>
+  <div id="beliefStatus" style="margin:8px 0; padding:6px; background:#1e293b; border-radius:6px; color:#38bdf8;"></div>
+  <div class="grid">
+    <button onclick="setBelief('spiritual')" style="border-color:#f59e0b;">🛕 Spiritual & Heritage<br><small>High Peace & -50% Rebellions</small></button>
+    <button onclick="setBelief('rational')" style="border-color:#38bdf8;">🔬 Rationalist & Secular<br><small>+30% Industry & Tech Output</small></button>
+    <button onclick="setBelief('pluralist')" style="border-color:#4ade80;">⚖️ Pluralist & Diverse<br><small>+25% Global Trade & Tourism</small></button>
+  </div>
+</div>
+
 <div id="worldModal" class="modal">
   <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #334155; padding-bottom:5px; gap:8px;">
     <b style="color:#38bdf8;">🌍 All 190 Countries</b>
@@ -272,13 +286,39 @@
     <button onclick="hirePolice()">🚓 +2 Police ($200)</button>
     <button onclick="buyTank()">🚜 +1 Tank ($600)</button>
     <button onclick="buyJet()">✈️ +1 Jet ($900)</button>
-    <button onclick="buyAirDefense()">🛡️ Air Def ($1500)</button><button onclick="launchSatellite()">🛰️ Space Sat ($2500)</button><button onclick="buildNuke()">☢️ Nuclear Silo ($4000)</button><button onclick="recruitSpy()">🕵️ Spy Agent ($800)</button><button onclick="triggerDisaster()" style="border-color:#38bdf8;">🌪️ Test Rescue</button><button onclick="constructIndustry('Solar Grid', 'chips', '#22c55e', 1000)">☀️ Green Solar ($1000)</button>
+    <button onclick="buyAirDefense()">🛡️ Air Def ($1500)</button><button onclick="launchSatellite()">🛰️ Space Sat ($2500)</button><button onclick="buildNuke()">☢️ Nuclear Silo ($4000)</button><button onclick="recruitSpy()">🕵️ Spy Agent ($800)</button><button onclick="triggerDisaster()" style="border-color:#38bdf8;">🌪️ Test Rescue</button><button onclick="constructBuilding('Heritage Temple', 130, 90, '#f59e0b', 600, 40)">🛕 Temple ($600)<br><small>+Peace & Unity</small></button><button onclick="constructBuilding('Science Hall', 140, 80, '#06b6d4', 700, 30)">🏛️ Rational Hall ($700)<br><small>+Tech & Industry</small></button><button onclick="constructIndustry('Solar Grid', 'chips', '#22c55e', 1000)">☀️ Green Solar ($1000)</button>
   </div>
 </div>
 
 <canvas id="game"></canvas>
 
 
+
+
+<div id="avatarHudBar" style="display:none; position:fixed; bottom:52px; left:50%; transform:translateX(-50%); background:rgba(15,23,42,0.92); border:1px solid #f97316; padding:4px 12px; border-radius:8px; z-index:46; font-size:11px; font-weight:bold; gap:12px;">
+  <span id="avNameAge" style="color:#facc15;">👑 Leader Vikram (Age: 25)</span>
+  <span id="avHpText" style="color:#4ade80;">❤️ HP: 100/100</span>
+</div>
+<div id="avatarPad" style="display:none; position:fixed; bottom:46px; left:12px; right:12px; justify-content:space-between; pointer-events:none; z-index:47;">
+  <div style="display:flex; gap:10px; pointer-events:auto;">
+    <button onpointerdown="avInput.left=true" onpointerup="avInput.left=false" onpointerleave="avInput.left=false" style="padding:12px 18px; font-size:16px; background:rgba(30,41,59,0.9);">◀️</button>
+    <button onpointerdown="avInput.right=true" onpointerup="avInput.right=false" onpointerleave="avInput.right=false" style="padding:12px 18px; font-size:16px; background:rgba(30,41,59,0.9);">▶️</button>
+    <button onpointerdown="jumpAvatar()" style="padding:12px 15px; font-size:13px; border-color:#4ade80; background:rgba(30,41,59,0.9);">⬆️ Jump</button>
+  </div>
+  <div style="pointer-events:auto;">
+    <div style="display:flex; gap:8px;"><button onpointerdown="talkToNearby()" style="padding:12px 15px; font-size:13px; background:#0284c7; border:2px solid #38bdf8;">💬 Talk</button><button onpointerdown="shootAvatarGun()" style="padding:12px 18px; font-size:14px; background:#dc2626; border:2px solid #fde047;">🔫 SHOOT</button></div>
+  </div>
+</div>
+
+<div id="deathModal" class="modal" style="z-index:95; border-color:#ef4444; max-width:380px;">
+  <div style="border-bottom:1px solid #ef4444; padding-bottom:6px; color:#ef4444; font-weight:bold; font-size:13px;">⚰️ YOUR AVATAR DIED!</div>
+  <p id="deathReason" style="margin:8px 0; color:#cbd5e1; font-size:12px;"></p>
+  <div style="margin:8px 0;">
+    New Successor Name:<br>
+    <input type="text" id="newAvName" value="Aryan" style="width:100%; padding:6px; margin-top:4px;">
+  </div>
+  <button onclick="spawnNewAvatar()" style="width:100%; background:#15803d; border-color:#4ade80; padding:8px; font-size:12px;">👑 Take Oath as New Leader</button>
+</div>
 
 <div id="controls">
   <button onclick="jumpTo(500)">🌾 Village</button>
@@ -712,6 +752,127 @@ function updateNavalLoop() {
   if (activeNaval.enemyHp <= 0) { exitNaval(true); return; }
   if (activeNaval.yourHp <= 0) { alert("Enemy Navy ne aapke fleet ko peeche dhakel diya!"); exitNaval(false); return; }
   requestAnimationFrame(updateNavalLoop);
+}
+
+
+// 1. ZERO-MB SYNTHESIZER BACKGROUND MUSIC ENGINE
+let bgmOn = false, bgmStep = 0;
+const peaceNotes = [261.6, 329.6, 392.0, 523.3, 392.0, 329.6, 293.7, 349.2];
+const warNotes   = [110.0, 110.0, 130.8, 110.0, 146.8, 130.8, 98.0,  110.0];
+
+
+// PLAYER AVATAR SYSTEM (Live Aging, Car Crash Damage, Combat & Succession)
+let avatarMode = false;
+let playerAv = { name: 'Vikram', x: 2200, y: 0, vy: 0, hp: 100, maxHp: 100, age: 25, ageTicks: 0, dir: 1, dead: false };
+let avInput = { left: false, right: false };
+let avBullets = [];
+
+function toggleAvatarMode() {
+  avatarMode = !avatarMode;
+  document.getElementById('avatarToggleBtn').innerText = avatarMode ? '🕹️ Avatar: ON' : '🕹️ Avatar: OFF';
+  document.getElementById('avatarPad').style.display = avatarMode ? 'flex' : 'none';
+  document.getElementById('avatarHudBar').style.display = avatarMode ? 'flex' : 'none';
+  if (avatarMode) {
+    playerAv.x = cameraX + canvas.width / 2;
+    showNews(`🕹️ Controlling ${playerAv.name} (Age ${Math.floor(playerAv.age)})! Watch out for speeding cars & gunfire!`);
+  }
+}
+
+function jumpAvatar() {
+  if (playerAv.y === 0) playerAv.vy = -8.5;
+}
+
+
+let activeChat = null;
+function talkToNearby() {
+  if (!avatarMode || playerAv.dead) return;
+  let speaker = 'Citizen', reply = 'Namaste Leader! Our city is growing fast!';
+  const nearbyCit = citizens.find(c => Math.abs(c.x - playerAv.x) < 65);
+  if (Math.abs(playerAv.x - borderX) < 120) {
+    speaker = 'Border Soldier';
+    reply = 'Jai Hind Sir! All border posts are on high alert!';
+  } else if (Math.abs(playerAv.x - policeCar.x) < 100) {
+    speaker = 'Police Officer';
+    reply = 'Patrolling the streets Sir! Law and order is under control.';
+  } else if (nearbyCit) {
+    const lines = [
+      'Thank you for building parks and hospitals for us!',
+      'Factory production is booming, economy feels strong!',
+      'We feel safe with our Police and Army guarding us!',
+      'Hope we win the next World Cup trophy!'
+    ];
+    reply = lines[Math.floor(Math.random() * lines.length)];
+  } else {
+    reply = 'Hello citizens! Keep working hard to build our nation!';
+  }
+  activeChat = { x: playerAv.x, you: `Hello ${speaker}! How is everything?`, them: reply, timer: 240 };
+  approvalRating = Math.min(100, approvalRating + 2);
+}
+
+function shootAvatarGun() {
+  if (!avatarMode || playerAv.dead) return;
+  playBoom(340, 0.09);
+  avBullets.push({ x: playerAv.x + playerAv.dir * 16, y: playerAv.y, vx: playerAv.dir * 13 });
+}
+
+function killAvatar(reason) {
+  if (playerAv.dead) return;
+  playerAv.dead = true;
+  playerAv.hp = 0;
+  document.getElementById('deathReason').innerText = `${playerAv.name} (Age ${Math.floor(playerAv.age)}) died due to: ${reason}. Choose a new successor to lead ${document.getElementById('nationName').innerText}!`;
+  document.getElementById('deathModal').style.display = 'block';
+  pushWorldNews(`⚰️ NATIONAL MOURNING: Leader ${playerAv.name} passed away (${reason})!`);
+}
+
+function spawnNewAvatar() {
+  const n = document.getElementById('newAvName').value.trim() || 'Aryan';
+  playerAv = { name: n, x: 2200, y: 0, vy: 0, hp: 100, maxHp: 100, age: 22, ageTicks: 0, dir: 1, dead: false };
+  document.getElementById('deathModal').style.display = 'none';
+  showNews(`👑 Long Live ${n}! New Leader (Age 22) sworn in!`);
+}
+
+function toggleMusic() {
+  bgmOn = !bgmOn;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  document.getElementById('bgmBtn').innerText = bgmOn ? '🎵 Music: ON' : '🎵 Music: OFF';
+  showNews(bgmOn ? '🎵 Ambient Game Soundtrack Enabled!' : '🔇 Music Muted');
+}
+
+setInterval(() => {
+  if (!bgmOn) return;
+  try {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const isBattle = Boolean(activeWar || activeNaval);
+    const notes = isBattle ? warNotes : peaceNotes;
+    const freq = notes[bgmStep % notes.length];
+    bgmStep++;
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = isBattle ? 'sawtooth' : 'sine';
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(isBattle ? 0.05 : 0.035, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.45);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.48);
+  } catch(e) {}
+}, 520);
+
+// 2. NATIONAL BELIEF & CULTURE SYSTEM (Spiritual vs Rationalist/Secular vs Pluralist)
+let nationalBelief = 'pluralist';
+function openBeliefModal() {
+  const labels = {
+    spiritual: '🛕 Spiritual & Traditional Heritage (High Citizen Unity & Peace)',
+    rational:  '🔬 Rationalist & Secular Society (Accelerated Science & Industry)',
+    pluralist: '⚖️ Pluralist & Diverse Nation (Global Tourism & Trade Boost)'
+  };
+  const popSplit = `Religious/Spiritual: ${nationalBelief==='spiritual'?'78%':(nationalBelief==='rational'?'32%':'55%')} | Rationalist/Non-Religious: ${nationalBelief==='rational'?'68%':(nationalBelief==='spiritual'?'22%':'45%')}`;
+  document.getElementById('beliefStatus').innerHTML = `<b>Current Policy:</b> ${labels[nationalBelief]}<br><small style="color:#facc15;">Demographics: ${popSplit}</small>`;
+  if (document.getElementById('beliefModal').style.display !== 'block') toggleModal('beliefModal');
+}
+function setBelief(mode) {
+  nationalBelief = mode;
+  openBeliefModal();
+  showNews(`🕊️ National Culture & Belief Policy updated to ${mode.toUpperCase()}!`);
+  saveGame();
 }
 
 function openWorldCup() {
@@ -1508,7 +1669,7 @@ function update() {
         if (Math.random() < 0.025 * timeSpeed) treasury += 18;
       }
     }
-    if (b.type === 'industry' && b.product && isWork && Math.random() < 0.015 * timeSpeed) inventory[b.product].qty += 1;
+    if (b.type === 'industry' && b.product && isWork && Math.random() < (nationalBelief === 'rational' ? 0.022 : 0.015) * timeSpeed) inventory[b.product].qty += 1;
     ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
     ctx.fillText(b.name, sx, groundY - b.h - 6);
   });
@@ -1682,7 +1843,7 @@ function update() {
   }
 
   // Annexed Country Rebel Leaders Uprising + Police Arrest to Jail
-  if (Math.random() < 0.0012 * timeSpeed && rebels.length === 0) {
+  if (Math.random() < (nationalBelief === 'spiritual' ? 0.0005 : 0.0012) * timeSpeed && rebels.length === 0) {
     const annexedList = countries.filter(c => c.conquered);
     if (annexedList.length > 0) {
       const rCountry = annexedList[Math.floor(Math.random() * annexedList.length)];
@@ -1789,7 +1950,87 @@ function update() {
   }
   // Police Siren Audio when chasing Criminals or Terrorists
   if ((criminals.length > 0 || terrorists.length > 0) && Math.floor(Date.now() / 400) % 2 === 0 && Math.random() < 0.06) {
-    playBoom(780, 0.14);
+    // muted siren
+  }
+  // Avatar Timeline Aging (Ages 1 year every ~25 in-game days)
+  if (!playerAv.dead) {
+    playerAv.ageTicks += 0.15 * timeSpeed;
+    if (playerAv.ageTicks >= 1440 * 12) {
+      playerAv.ageTicks = 0;
+      playerAv.age++;
+      if (playerAv.age >= 85 && Math.random() < 0.35) killAvatar('Old Age (Natural Causes)');
+    }
+  }
+
+  if (avatarMode && !playerAv.dead) {
+    if (avInput.left)  { playerAv.x = Math.max(80, playerAv.x - 3.6); playerAv.dir = -1; }
+    if (avInput.right) { playerAv.x = Math.min(WORLD_WIDTH - 80, playerAv.x + 3.6); playerAv.dir = 1; }
+    // Gravity & Jump
+    playerAv.y += playerAv.vy;
+    if (playerAv.y < 0) playerAv.vy += 0.45;
+    else { playerAv.y = 0; playerAv.vy = 0; }
+    // Camera smoothly follows your Avatar!
+    cameraX = Math.max(0, Math.min(WORLD_WIDTH - canvas.width, playerAv.x - canvas.width / 2));
+
+    // Car Hitbox Danger! If hit by a fast car on the road while not jumping -> take heavy damage!
+    if (!isNight && playerAv.y > -12) {
+      cars.forEach(v => {
+        if (Math.abs(v.x - playerAv.x) < (v.w / 2 + 8)) {
+          playerAv.hp -= 1.8;
+          playerAv.x += v.dir * 12;
+          if (playerAv.hp <= 0) killAvatar('Hit by a Speeding Vehicle on Highway');
+        }
+      });
+    }
+
+    // Enemy Gunfire Danger (Terrorists & Criminals shoot back at your Avatar!)
+    terrorists.forEach(tr => {
+      if (Math.abs(tr.x - playerAv.x) < 120) {
+        playerAv.hp -= 0.45 * timeSpeed;
+        if (playerAv.hp <= 0) killAvatar('Shot by Border Terrorists');
+      }
+    });
+    criminals.forEach(cr => {
+      if (Math.abs(cr.x - playerAv.x) < 110) {
+        playerAv.hp -= 0.35 * timeSpeed;
+        if (playerAv.hp <= 0) killAvatar('Killed in Bank Robbery Shootout');
+      }
+    });
+
+    // Avatar Bullets hitting Terrorists, Criminals or Rebels
+    for (let b = avBullets.length - 1; b >= 0; b--) {
+      const ab = avBullets[b]; ab.x += ab.vx;
+      const sx = ab.x - cameraX;
+      ctx.fillStyle = '#fde047'; ctx.fillRect(sx, groundY - 16 + ab.y, 12, 3.5);
+      const hitT = terrorists.find(tr => Math.abs(tr.x - ab.x) < 22);
+      const hitC = criminals.find(cr => Math.abs(cr.x - ab.x) < 22);
+      if (hitT) {
+        hitT.hp -= 45; avBullets.splice(b, 1);
+        if (hitT.hp <= 0) { terrorists.splice(terrorists.indexOf(hitT), 1); treasury += 250; showNews('🎯 You eliminated a Terrorist! +$250'); }
+        continue;
+      }
+      if (hitC) {
+        hitC.hp -= 45; avBullets.splice(b, 1);
+        if (hitC.hp <= 0) { criminals.splice(criminals.indexOf(hitC), 1); treasury += 200; showNews('🔫 You neutralized a Bank Robber! +$200'); }
+        continue;
+      }
+      if (Math.abs(ab.x - playerAv.x) > 500) avBullets.splice(b, 1);
+    }
+
+    // Draw Your Avatar (Gold Crown / Suit; Hair turns Silver after Age 60!)
+    const avY = groundY + playerAv.y;
+    drawStickman(playerAv.x, avY, playerAv.age >= 60 ? '#e2e8f0' : '#facc15', (avInput.left || avInput.right) ? Date.now()*0.018 : 0, true, 'army');
+    const asx = playerAv.x - cameraX;
+    ctx.fillStyle = '#facc15'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(`👑 ${playerAv.name} (${Math.floor(playerAv.age)}y)`, asx, avY - 38);
+    if (activeChat && activeChat.timer > 0) {
+      activeChat.timer--;
+      drawSpeechBubble(ctx, asx - 45, avY - 52, activeChat.you, '#38bdf8');
+      drawSpeechBubble(ctx, asx + 75, avY - 94, activeChat.them, '#4ade80');
+    }
+
+    document.getElementById('avNameAge').innerText = `👑 ${playerAv.name} (Age: ${Math.floor(playerAv.age)})`;
+    document.getElementById('avHpText').innerText = `❤️ HP: ${Math.max(0, Math.ceil(playerAv.hp))}/100`;
   }
   const ampm = hour >= 12 ? 'PM' : 'AM', h12 = hour % 12 || 12;
   document.getElementById('clock').innerText = `${String(h12).padStart(2,'0')}:${String(min).padStart(2,'0')} ${ampm}`;

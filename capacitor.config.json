@@ -1,5 +1,8 @@
 {
   "appId": "com.mandeepsingh.stickempire",
   "appName": "Stick Empire",
-  "webDir": "www"
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http"
+  }
 }

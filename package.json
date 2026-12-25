@@ -1,0 +1,24 @@
+{
+  "name": "stick-world",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mandeepsinghrajput77-cloud/stick-empire.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/mandeepsinghrajput77-cloud/stick-empire/issues"
+  },
+  "homepage": "https://github.com/mandeepsinghrajput77-cloud/stick-empire#readme",
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/core": "^9.2.1"
+  }
+}

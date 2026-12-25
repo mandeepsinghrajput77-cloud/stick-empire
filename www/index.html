@@ -1,0 +1,2073 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="screen-orientation" content="landscape">
+<title>Stick Empire: 190 Nations Tactical War</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; } canvas { touch-action: none; }
+  body { background: #07090f; color: #fff; font-family: sans-serif; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #hud {
+    position: fixed; top: 5px; left: 5px; right: 5px;
+    display: flex; justify-content: space-between; align-items: center;
+    background: rgba(15, 23, 42, 0.92); padding: 5px 8px;
+    border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.35);
+    font-size: 11px; z-index: 10; flex-wrap: wrap; gap: 5px;
+  }
+  .stat { font-weight: bold; }
+  #controls {
+    position: fixed; bottom: 6px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 5px; z-index: 10; flex-wrap: wrap; justify-content: center; width: 99%;
+  }
+  button {
+    background: rgba(30, 41, 59, 0.95); color: #fff; border: 1px solid #38bdf8;
+    padding: 5px 8px; border-radius: 7px; font-weight: bold; font-size: 10px;
+  }
+  button:active { background: #38bdf8; color: #000; }
+  .modal {
+    display: none; position: fixed; bottom: 48px; left: 10px; transform: none; max-width: 60%;
+    background: rgba(10, 15, 28, 0.98); border: 1px solid #38bdf8; border-radius: 10px;
+    padding: 10px; z-index: 50; width: 94%; max-width: 560px; max-height: 80vh; overflow-y: auto !important; touch-action: pan-y !important; -webkit-overflow-scrolling: touch; touch-action: pan-y; -webkit-overflow-scrolling: touch; font-size: 11px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+  .nation-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px; border-bottom: 1px solid #1e293b; gap: 4px;
+  }
+  #warScreen, #summitScreen { display: none; position: fixed; inset: 0; background: #090d16; z-index: 80; }
+  #warHud {
+    position: fixed; top: 0; left: 0; right: 0; height: 36px;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0 10px; background: rgba(15, 23, 42, 0.95); border-bottom: 1px solid #ef4444;
+    font-size: 11px; font-weight: bold; z-index: 85;
+  }
+  #warControls {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 46px;
+    display: flex; justify-content: center; align-items: center; gap: 6px;
+    background: rgba(15, 23, 42, 0.96); border-top: 1px solid #38bdf8; z-index: 85;
+  }
+  input[type=number], input[type=text], select {
+    background: #1e293b; color: #fff; border: 1px solid #38bdf8;
+    padding: 4px 6px; border-radius: 5px; font-weight: bold; font-size: 11px;
+  }
+  #newsTicker {
+    position: fixed; bottom: 48px; left: 10px; transform: none; max-width: 60%;
+    background: rgba(22, 163, 74, 0.95); color: #fff; padding: 3px 12px;
+    border-radius: 12px; font-size: 11px; font-weight: bold; display: none; z-index: 95;
+  }
+  #rotateHint {
+    display: none; position: fixed; inset: 0; background: #090d16; z-index: 99;
+    flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 20px;
+  }
+  
+  @media (orientation: portrait) { #rotateHint { display: flex !important; } }
+</style>
+</head>
+<body>
+<div id="rotateHint">
+  <h2 style="color:#38bdf8; margin-bottom:10px;">Phone ko Landscape Karo</h2>
+  <button onclick="goLandscape()" style="padding:12px 20px; font-size:14px;">Fullscreen Landscape</button>
+</div>
+<div id="hud">
+  <div class="stat" onclick="renameNation()" style="color:#38bdf8;">🏳️ <span id="nationName">Aryavarta</span> ✏️</div>
+  <select id="territorySwitch" onchange="switchTerritory()" style="border-color:#c084fc; color:#c084fc;">
+    <option value="home">🏠 Home: Aryavarta</option>
+  </select>
+  <div class="stat" id="clock">06:00 AM</div>
+  <div class="stat" id="cash" style="color:#facc15; min-width:68px; display:inline-block; font-variant-numeric:tabular-nums;">$12000</div>
+  <div class="stat" id="popStat" style="color:#4ade80;">Pop: 500 | Army: 15/20</div><button onclick="setBorderGuards()" id="guardBtn" style="border-color:#38bdf8; color:#38bdf8; padding:3px 7px;">🛡️ Guard: 6/15</button>
+  <div class="stat" id="milStat" style="color:#38bdf8;">🚜2 ✈️2</div>
+  <div class="stat" id="landStat" style="color:#94a3b8;">12K px</div>
+  <button id="recBtn" onclick="recordViralClip()" style="background:#991b1b; border-color:#facc15; padding:3px 7px;">🔴 REC 15s</button><button onclick="openStockMarket()" style="border-color:#4ade80; color:#4ade80; padding:3px 6px;">📈 Stocks</button><button onclick="openSpaceAgency()" style="border-color:#38bdf8; color:#38bdf8; padding:3px 6px;">🚀 Space</button><button onclick="openBeliefModal()" style="border-color:#fde047; color:#fde047; padding:3px 6px;">🕊️ Belief</button><button id="avatarToggleBtn" onclick="toggleAvatarMode()" style="border-color:#f97316; color:#f97316; padding:3px 6px;">🕹️ Avatar: OFF</button><button id="bgmBtn" onclick="toggleMusic()" style="border-color:#34d399; color:#34d399; padding:3px 6px;">🎵 Music: OFF</button><button onclick="openResearchLab()" style="border-color:#c084fc; color:#c084fc; padding:3px 6px;">🎓 Tech</button><button onclick="openWorldCup()" style="border-color:#facc15; color:#facc15; padding:3px 6px;">🏆 Cup</button><button onclick="openTvStudio()" id="tvHudBtn" style="background:#991b1b; border-color:#ef4444; color:#fff; padding:3px 8px;">📺 Live TV</button><button onclick="openModEditor()" style="border-color:#c084fc; padding:3px 7px;">🛠️ Mod</button><button onclick="goLandscape()" style="padding:3px 6px;">Full</button>
+</div>
+<div id="newsTicker"></div>
+<div id="disasterBar" style="display:none; position:fixed; top:100px; left:50%; transform:translateX(-50%); background:rgba(3,105,161,0.96); border:2px solid #38bdf8; padding:5px 12px; border-radius:9px; z-index:48; font-size:11px; font-weight:bold; align-items:center; gap:8px;">
+  <span id="disasterText">🌊 FLOOD ALERT! Citizens stranded!</span>
+  <button onclick="dispatchRescueChopper()" style="background:#15803d; border-color:#4ade80; padding:4px 9px;">🚁 Send Rescue Chopper</button>
+</div>
+
+<div id="threatBar" style="display:none; position:fixed; top:64px; left:50%; transform:translateX(-50%); background:rgba(15,23,42,0.95); border:1px solid #ef4444; padding:4px 10px; border-radius:9px; z-index:48; font-size:11px; font-weight:bold; align-items:center; gap:6px; flex-wrap:wrap; justify-content:center;">
+  <span id="threatLocText">🚨 Terrorist Detected!</span>
+  <button onclick="locateThreat()" style="background:#1e293b; border-color:#fde047; padding:3px 7px;">📍 Locate</button>
+  <button onclick="dispatchPoliceToThreat()" style="background:#1d4ed8; border-color:#38bdf8; padding:3px 7px;">🚓 Send Police</button>
+  <button onclick="dispatchArmyToThreat()" style="background:#15803d; border-color:#4ade80; padding:3px 7px;">🪖 Send Army</button><button onclick="revengeAttack()" style="background:#991b1b; border-color:#facc15; padding:3px 7px;">⚔️ Revenge</button>
+</div>
+<button id="terrorFireBtn" onclick="shootTerrorists()" style="display:none; position:fixed; bottom:54px; right:14px; background:#dc2626; border:2px solid #fde047; color:#fff; padding:10px 16px; font-size:13px; border-radius:10px; z-index:45; box-shadow:0 0 15px #ef4444;">🔥 SHOOT TERRORISTS!</button>
+<div id="prepModal" class="modal" style="z-index:70; border-color:#ef4444;">
+  <div style="display:flex; justify-content:space-between; border-bottom:1px solid #334155; padding-bottom:5px;">
+    <b style="color:#ef4444;" id="prepTitle">⚔️ Prepare Invasion Force</b>
+    <span onclick="toggleModal('prepModal')" style="color:#ef4444; font-weight:bold;">✖</span>
+  </div>
+  <div id="prepEnemyInfo" style="margin:8px 0; padding:6px; background:#1e293b; border-radius:6px; line-height:1.5;"></div>
+  <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; margin:8px 0;">
+    <div>🪖 Soldiers (<span id="availSol">0</span>)<br><input type="number" id="sendSol" min="1" value="10" style="width:100%; margin-top:3px;"></div>
+    <div>🚜 Tanks (<span id="availTank">0</span>)<br><input type="number" id="sendTank" min="0" value="1" style="width:100%; margin-top:3px;"></div>
+    <div>✈️ Jets (<span id="availJet">0</span>)<br><input type="number" id="sendJet" min="0" value="1" style="width:100%; margin-top:3px;"></div>
+  </div>
+  <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px;">
+    <button id="demandSurrenderBtn" onclick="demandSurrender()" style="background:#7e22ce; border-color:#c084fc; padding:7px 12px;">🏳️ Demand Surrender</button>
+    <button onclick="launchSelectedAttack()" style="background:#dc2626; border-color:#fff; padding:7px 14px;">🔥 Launch Attack!</button>
+  </div>
+</div>
+
+<div id="warScreen">
+  <div id="warHud">
+    <span style="color:#38bdf8;" id="warYourStats">Your Force</span>
+    <span style="color:#facc15;" id="warCash">Funds: $12000</span>
+    <span style="color:#ef4444;" id="warEnemyStats">Enemy Force</span>
+    <button onclick="exitWar(false)" style="border-color:#ef4444; padding:3px 7px;">🏳️ Retreat</button>
+  </div>
+  <canvas id="warCanvas"></canvas>
+  <div id="warControls">
+    <button onclick="reinforceWar('infantry')" style="border-color:#38bdf8;">+10 Army ($400)</button>
+    <button onclick="reinforceWar('tank')" style="border-color:#4ade80;">+1 Tank ($500)</button>
+    <button onclick="reinforceWar('jet')" style="border-color:#facc15;">+1 Jet ($700)</button>
+    <button onclick="deployDroneSwarm()" style="border-color:#38bdf8;">🤖 AI Drones ($450)</button><button onclick="fireHypersonic()" style="border-color:#f97316;">⚡ Hypersonic ($1100)</button><button onclick="fireNukeWar()" style="background:#7e22ce; border-color:#facc15;">☢️ NUKE!</button>
+    <button onclick="playerFireGun()" style="background:#dc2626; border-color:#fff;">🔥 FIRE!</button>
+  </div>
+</div>
+
+<div id="summitScreen">
+  <div style="position:fixed; top:0; left:0; right:0; height:34px; padding:0 14px; background:#dc2626; font-weight:bold; font-size:11px; display:flex; justify-content:space-between; align-items:center; z-index:85;">
+    <span>📺 LIVE TRADE SUMMIT: BARGAINING & HANDSHAKE</span>
+    <button onclick="closeSummit()" style="background:#0f172a; border-color:#fff; padding:3px 8px;">✖ Exit</button>
+  </div>
+  <canvas id="summitCanvas"></canvas>
+  <div style="position:fixed; bottom:0; left:0; right:0; background:rgba(15,23,42,0.97); border-top:1px solid #facc15; padding:8px 12px; z-index:85; font-size:11px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+      <div>
+        <select id="tradeItemSelect" onchange="updateBargainPreview()"></select>
+        <select id="tradeActionSelect" onchange="updateBargainPreview()">
+          <option value="export">📤 EXPORT (Sell)</option>
+          <option value="import">📥 IMPORT (Buy)</option>
+        </select>
+      </div>
+      <div>
+        Qty: <input type="number" id="tradeQty" value="20" min="1" max="500" style="width:55px;" oninput="updateBargainPreview()">
+        Rate: <input type="number" id="tradeRate" value="25" min="1" max="500" style="width:55px;" oninput="updateBargainPreview()">
+        <button onclick="proposeBargain()" style="background:#15803d; border-color:#4ade80; padding:6px 12px;">💬 Bargain & Deal!</button>
+      </div>
+    </div>
+    <div id="bargainStatus" style="margin-top:4px; color:#facc15; font-weight:bold;"></div>
+  </div>
+</div>
+
+
+<div id="modModal" class="modal" style="z-index:75; border-color:#c084fc;">
+  <div style="display:flex; justify-content:space-between; border-bottom:1px solid #334155; padding-bottom:5px;">
+    <b style="color:#c084fc;">🛠️ Custom Scenario & Map Modder (2027–2032)</b>
+    <span onclick="toggleModal('modModal')" style="color:#ef4444; font-weight:bold;">✖</span>
+  </div>
+  <div style="margin:8px 0; display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+    <select id="modCountrySelect" onchange="loadModCountry()" style="width:140px;"></select>
+    Flag: <input type="text" id="modFlag" value="🇮🇳" style="width:45px;">
+    Name: <input type="text" id="modName" style="width:110px;">
+    Army: <input type="number" id="modArmy" style="width:70px;">
+    <button onclick="saveModCountry()" style="background:#15803d; border-color:#4ade80;">✅ Apply</button>
+  </div>
+  <div style="margin-top:8px; border-top:1px solid #334155; padding-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
+    <button onclick="exportModCode()" style="border-color:#38bdf8;">📤 Export Scenario Code</button>
+    <button onclick="importModCode()" style="border-color:#facc15;">📥 Import Friend's Mod</button>
+    <button onclick="loadWW3Preset()" style="background:#991b1b; border-color:#ef4444;">🔥 Load 2030 WW3 Preset</button>
+  </div>
+</div>
+
+
+<div id="tvStudioModal" class="modal" style="z-index:78; border-color:#ef4444;">
+  <div style="display:flex; justify-content:space-between; border-bottom:1px solid #dc2626; padding-bottom:5px;">
+    <b style="color:#ef4444;">📺 WORLD NEWS NETWORK (WNN) — LIVE GLOBAL FEED</b>
+    <span onclick="toggleModal('tvStudioModal')" style="color:#ef4444; font-weight:bold;">✖</span>
+  </div>
+  <div id="tvMarketBar" style="margin:6px 0; padding:6px; background:#1e293b; border-radius:6px; color:#4ade80; font-weight:bold;"></div>
+  <div id="tvHistoryList" style="max-height:220px; overflow-y:auto; line-height:1.6;"></div>
+</div>
+
+
+<div id="scamBar" style="display:none; position:fixed; top:104px; left:50%; transform:translateX(-50%); background:rgba(126,34,206,0.96); border:2px solid #facc15; padding:5px 12px; border-radius:9px; z-index:48; font-size:11px; font-weight:bold; align-items:center; gap:8px;">
+  <span id="scamText">⚖️ CORRUPTION ALERT: Officer embezzling funds at Bank!</span>
+  <button onclick="conductCbiRaid()" style="background:#dc2626; border-color:#fde047; padding:4px 9px;">🚔 Anti-Corruption Raid!</button>
+</div>
+
+<div id="stockModal" class="modal" style="z-index:76; border-color:#4ade80;">
+  <div style="display:flex; justify-content:space-between; border-bottom:1px solid #334155; padding-bottom:5px;">
+    <b style="color:#4ade80;">📈 National Stock Exchange & Gold Market</b>
+    <span onclick="toggleModal('stockModal')" style="color:#ef4444; font-weight:bold;">✖</span>
+  </div>
+  <div id="stockList" style="margin-top:8px;"></div>
+</div>
+
+<div id="spaceModal" class="modal" style="z-index:76; border-color:#38bdf8;">
+  <div style="display:flex; justify-content:space-between; border-bottom:1px solid #334155; padding-bottom:5px;">
+    <b style="color:#38bdf8;">🚀 Space Exploration & Moon/Mars Colonies</b>
+    <span onclick="toggleModal('spaceModal')" style="color:#ef4444; font-weight:bold;">✖</span>
+  </div>
+  <div id="spaceBody" style="margin-top:8px; line-height:1.7;"></div>
+</div>
+
+<div id="techModal" class="modal" style="z-index:76; border-color:#c084fc;">
+  <div style="display:flex; justify-content:space-between; border-bottom:1px solid #334155; padding-bottom:5px;">
+    <b style="color:#c084fc;">🎓 University Scientist Research & Tech Tree</b>
+    <span onclick="toggleModal('techModal')" style="color:#ef4444; font-weight:bold;">✖</span>
+  </div>
+  <div id="techBody" style="margin-top:8px;"></div>
+</div>
+
+<div id="navalScreen" style="display:none; position:fixed; inset:0; background:#020617; z-index:82;">
+  <div style="position:fixed; top:0; left:0; right:0; height:36px; display:flex; justify-content:space-between; align-items:center; padding:0 12px; background:#0f172a; border-bottom:1px solid #38bdf8; font-size:11px; font-weight:bold; z-index:85;">
+    <span style="color:#38bdf8;" id="navalYourHp">Your Fleet: 1000 HP</span>
+    <span style="color:#facc15;" id="navalCash">Funds: $12000</span>
+    <span style="color:#ef4444;" id="navalEnemyHp">Enemy Fleet: 1000 HP</span>
+    <button onclick="exitNaval(false)" style="border-color:#ef4444; padding:3px 7px;">🏳️ Retreat</button>
+  </div>
+  <canvas id="navalCanvas"></canvas>
+  <div style="position:fixed; bottom:0; left:0; right:0; height:46px; display:flex; justify-content:center; align-items:center; gap:8px; background:#0f172a; border-top:1px solid #38bdf8; z-index:85;">
+    <button onclick="spawnNavalUnit('destroyer')" style="border-color:#38bdf8;">🚢 Destroyer ($500)</button>
+    <button onclick="spawnNavalUnit('carrier')" style="border-color:#facc15;">🛳️ Aircraft Carrier ($1200)</button>
+    <button onclick="spawnNavalUnit('sub')" style="border-color:#c084fc;">🔱 Stealth Sub ($800)</button>
+    <button onclick="fireTorpedo()" style="background:#dc2626; border-color:#fff;">🚀 Launch Torpedo!</button>
+  </div>
+</div>
+
+
+<div id="customInputModal" class="modal" style="z-index:92; border-color:#38bdf8; max-width:360px;">
+  <div style="display:flex; justify-content:space-between; border-bottom:1px solid #334155; padding-bottom:5px;">
+    <b id="ciTitle" style="color:#38bdf8;">Input</b>
+    <span onclick="toggleModal('customInputModal')" style="color:#ef4444; font-weight:bold;">✖</span>
+  </div>
+  <p id="ciDesc" style="margin:8px 0; color:#cbd5e1; font-size:11px;"></p>
+  <input type="text" id="ciTextVal" style="width:100%; padding:7px; margin-bottom:8px;">
+  <input type="range" id="ciSlider" min="0" max="100" style="width:100%; margin-bottom:8px; display:none;" oninput="document.getElementById('ciTextVal').value = this.value">
+  <div style="display:flex; justify-content:flex-end; gap:8px;">
+    <button onclick="toggleModal('customInputModal')" style="border-color:#ef4444;">Cancel</button>
+    <button id="ciConfirmBtn" style="background:#15803d; border-color:#4ade80; padding:6px 14px;">✅ Confirm</button>
+  </div>
+</div>
+
+
+<div id="beliefModal" class="modal" style="z-index:76; border-color:#fde047;">
+  <div style="display:flex; justify-content:space-between; border-bottom:1px solid #334155; padding-bottom:5px;">
+    <b style="color:#fde047;">🕊️ National Culture, Faith & Rationalist Policy</b>
+    <span onclick="toggleModal('beliefModal')" style="color:#ef4444; font-weight:bold;">✖</span>
+  </div>
+  <div id="beliefStatus" style="margin:8px 0; padding:6px; background:#1e293b; border-radius:6px; color:#38bdf8;"></div>
+  <div class="grid">
+    <button onclick="setBelief('spiritual')" style="border-color:#f59e0b;">🛕 Spiritual & Heritage<br><small>High Peace & -50% Rebellions</small></button>
+    <button onclick="setBelief('rational')" style="border-color:#38bdf8;">🔬 Rationalist & Secular<br><small>+30% Industry & Tech Output</small></button>
+    <button onclick="setBelief('pluralist')" style="border-color:#4ade80;">⚖️ Pluralist & Diverse<br><small>+25% Global Trade & Tourism</small></button>
+  </div>
+</div>
+
+<div id="worldModal" class="modal">
+  <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #334155; padding-bottom:5px; gap:8px;">
+    <b style="color:#38bdf8;">🌍 All 190 Countries</b>
+    <input type="text" id="countrySearch" placeholder="Search country..." oninput="renderWorldList()" style="width:140px;">
+    <span onclick="toggleModal('worldModal')" style="color:#ef4444; font-weight:bold; font-size:14px;">✖</span>
+  </div>
+  <div id="worldList" style="margin-top:6px;"></div>
+</div>
+
+<div id="buildModal" class="modal">
+  <div style="display:flex; justify-content:space-between; border-bottom:1px solid #334155; padding-bottom:5px;">
+    <b style="color:#facc15;">🏭 Build Industries, City & Army</b>
+    <span onclick="toggleModal('buildModal')" style="color:#ef4444; font-weight:bold;">✖</span>
+  </div>
+  <div id="stockBar" style="margin:6px 0; padding:5px; background:#1e293b; border-radius:6px; color:#38bdf8;"></div>
+  <div class="grid">
+    <button onclick="constructIndustry('Steel Factory', 'steel', '#64748b', 700)">🏭 Steel ($700)</button>
+    <button onclick="constructIndustry('Wheat Farm', 'wheat', '#65a30d', 450)">🌾 Wheat ($450)</button>
+    <button onclick="constructIndustry('Chip Plant', 'chips', '#0284c7', 1200)">💻 Chips ($1200)</button>
+    <button onclick="constructBuilding('Houses', 120, 75, '#2563eb', 400, 100)">🏢 Houses ($400)<br><small>+100 Pop (+4 Army)</small></button>
+    <button onclick="constructBuilding('City Park', 170, 22, '#16a34a', 400, 25)">🌳 Park ($400)</button>
+    <button onclick="hireSoldiersBatch()">🪖 +5 Army ($250)</button>
+    <button onclick="hirePolice()">🚓 +2 Police ($200)</button>
+    <button onclick="buyTank()">🚜 +1 Tank ($600)</button>
+    <button onclick="buyJet()">✈️ +1 Jet ($900)</button>
+    <button onclick="buyAirDefense()">🛡️ Air Def ($1500)</button><button onclick="launchSatellite()">🛰️ Space Sat ($2500)</button><button onclick="buildNuke()">☢️ Nuclear Silo ($4000)</button><button onclick="recruitSpy()">🕵️ Spy Agent ($800)</button><button onclick="triggerDisaster()" style="border-color:#38bdf8;">🌪️ Test Rescue</button><button onclick="constructBuilding('Heritage Temple', 130, 90, '#f59e0b', 600, 40)">🛕 Temple ($600)<br><small>+Peace & Unity</small></button><button onclick="constructBuilding('Science Hall', 140, 80, '#06b6d4', 700, 30)">🏛️ Rational Hall ($700)<br><small>+Tech & Industry</small></button><button onclick="constructIndustry('Solar Grid', 'chips', '#22c55e', 1000)">☀️ Green Solar ($1000)</button>
+  </div>
+</div>
+
+<canvas id="game"></canvas>
+
+
+
+
+<div id="avatarHudBar" style="display:none; position:fixed; bottom:52px; left:50%; transform:translateX(-50%); background:rgba(15,23,42,0.92); border:1px solid #f97316; padding:4px 12px; border-radius:8px; z-index:46; font-size:11px; font-weight:bold; gap:12px;">
+  <span id="avNameAge" style="color:#facc15;">👑 Leader Vikram (Age: 25)</span>
+  <span id="avHpText" style="color:#4ade80;">❤️ HP: 100/100</span>
+</div>
+<div id="avatarPad" style="display:none; position:fixed; bottom:46px; left:12px; right:12px; justify-content:space-between; pointer-events:none; z-index:47;">
+  <div style="display:flex; gap:10px; pointer-events:auto;">
+    <button onpointerdown="avInput.left=true" onpointerup="avInput.left=false" onpointerleave="avInput.left=false" style="padding:12px 18px; font-size:16px; background:rgba(30,41,59,0.9);">◀️</button>
+    <button onpointerdown="avInput.right=true" onpointerup="avInput.right=false" onpointerleave="avInput.right=false" style="padding:12px 18px; font-size:16px; background:rgba(30,41,59,0.9);">▶️</button>
+    <button onpointerdown="jumpAvatar()" style="padding:12px 15px; font-size:13px; border-color:#4ade80; background:rgba(30,41,59,0.9);">⬆️ Jump</button>
+  </div>
+  <div style="pointer-events:auto;">
+    <div style="display:flex; gap:8px;"><button onpointerdown="talkToNearby()" style="padding:12px 15px; font-size:13px; background:#0284c7; border:2px solid #38bdf8;">💬 Talk</button><button onpointerdown="shootAvatarGun()" style="padding:12px 18px; font-size:14px; background:#dc2626; border:2px solid #fde047;">🔫 SHOOT</button></div>
+  </div>
+</div>
+
+<div id="deathModal" class="modal" style="z-index:95; border-color:#ef4444; max-width:380px;">
+  <div style="border-bottom:1px solid #ef4444; padding-bottom:6px; color:#ef4444; font-weight:bold; font-size:13px;">⚰️ YOUR AVATAR DIED!</div>
+  <p id="deathReason" style="margin:8px 0; color:#cbd5e1; font-size:12px;"></p>
+  <div style="margin:8px 0;">
+    New Successor Name:<br>
+    <input type="text" id="newAvName" value="Aryan" style="width:100%; padding:6px; margin-top:4px;">
+  </div>
+  <button onclick="spawnNewAvatar()" style="width:100%; background:#15803d; border-color:#4ade80; padding:8px; font-size:12px;">👑 Take Oath as New Leader</button>
+</div>
+
+<div id="controls">
+  <button onclick="jumpTo(500)">🌾 Village</button>
+  <button onclick="jumpTo(2200)">🏙️ City</button>
+  <button onclick="jumpTo(3600)">🏭 Industry</button>
+  <button onclick="jumpTo(borderX - 200)">🛡️ Border</button>
+  <button onclick="toggleModal('buildModal')" style="border-color:#facc15;">🏗️ Build & Army</button>
+  <button onclick="toggleModal('worldModal')" style="border-color:#ef4444;">🌍 190 Countries</button>
+  <button onclick="toggleSpeed()" id="spdBtn">1x</button>
+</div>
+<script>
+const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
+function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+window.addEventListener('resize', () => { resize(); if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(()=>{}); }); resize();
+
+
+document.addEventListener('pointerdown', function firstTapLandscape() {
+  goLandscape();
+  document.removeEventListener('pointerdown', firstTapLandscape);
+}, { once: true });
+
+async function goLandscape() {
+  const rh = document.getElementById('rotateHint');
+  if (rh) rh.style.setProperty('display', 'none', 'important');
+  try {
+    if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+    if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+  } catch (e) {}
+}
+
+function showNews(msg, isBad = false) {
+  const el = document.getElementById('newsTicker');
+  el.style.background = isBad ? 'rgba(220, 38, 38, 0.95)' : 'rgba(22, 163, 74, 0.95)';
+  el.innerText = msg; el.style.display = 'block';
+  setTimeout(() => { el.style.display = 'none'; }, 4200);
+}
+
+function toggleModal(id) {
+  const el = document.getElementById(id);
+  el.style.display = el.style.display === 'block' ? 'none' : 'block';
+  if (id === 'worldModal' && el.style.display === 'block') renderWorldList();
+  if (id === 'buildModal' && el.style.display === 'block') updateStockUI();
+}
+
+
+// 1. 15-SECOND VIRAL CLIP RECORDER (YouTube Shorts / Reels Ready)
+let isRecording = false;
+
+const newsLog = ["🌐 Global Economy opens steady; Microchip & Steel demand rising."];
+function pushWorldNews(headline) {
+  newsLog.unshift(`[${document.getElementById('clock').innerText}] ${headline}`);
+  if (newsLog.length > 15) newsLog.pop();
+  const btn = document.getElementById('tvHudBtn');
+  if (btn) { btn.innerText = '📺 LIVE NEWS!'; btn.style.borderColor = '#facc15'; setTimeout(() => { btn.innerText = '📺 Live TV'; btn.style.borderColor = '#ef4444'; }, 4000); }
+}
+function openTvStudio() {
+  document.getElementById('tvMarketBar').innerHTML = '📈 Live Commodity Rates: ' +
+    Object.values(inventory).map(i => `${i.name.split(' ')[0]}: $${i.basePrice}`).join(' | ');
+  document.getElementById('tvHistoryList').innerHTML = newsLog.map(n => `<div style="padding:4px 0; border-bottom:1px solid #1e293b;">${n}</div>`).join('');
+  toggleModal('tvStudioModal');
+}
+function generateGlobalNews() {
+  const c1 = countries[Math.floor(Math.random() * 40)];
+  const c2 = countries[Math.floor(Math.random() * 40)];
+  const r = Math.random();
+  if (r < 0.25) {
+    const keys = Object.keys(inventory);
+    const k = keys[Math.floor(Math.random() * keys.length)];
+    const surge = Math.floor(8 + Math.random() * 18);
+    inventory[k].basePrice += surge;
+    pushWorldNews(`📈 INFLATION ALERT: ${inventory[k].name.split(' ')[0]} price jumped +$${surge} (Now $${inventory[k].basePrice}) due to global shortage!`);
+  } else if (r < 0.5) {
+    pushWorldNews(`🤝 DIPLOMACY: Leaders of ${c1.name} & ${c2.name} met for a major Defense & Trade Summit!`);
+  } else if (r < 0.75) {
+    c1.army += 120;
+    pushWorldNews(`🪖 MILITARY BUILDUP: ${c1.name} recruited 120 new troops and upgraded border defenses!`);
+  } else {
+    pushWorldNews(`🚀 TECH BOOST: ${c1.name}'s Semiconductor & Green Solar sector grew by 18% this quarter!`);
+  }
+}
+setInterval(generateGlobalNews, 14000);
+
+function recordViralClip() {
+  if (isRecording) return;
+  const targetCanvas = document.getElementById('warScreen').style.display === 'block'
+    ? document.getElementById('warCanvas')
+    : (document.getElementById('summitScreen').style.display === 'block' ? document.getElementById('summitCanvas') : canvas);
+  try {
+    const stream = targetCanvas.captureStream(30);
+    const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+    const chunks = [];
+    recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+    recorder.onstop = () => {
+      const blob = new Blob(chunks, { type: 'video/webm' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'StickEmpire_Short_Clip.webm'; a.click();
+      isRecording = false;
+      document.getElementById('recBtn').innerText = '🔴 REC 15s';
+      showNews('🎬 15s Viral Clip Saved to Downloads! Ready for Shorts/Reels!');
+    };
+    recorder.start();
+    isRecording = true;
+    let sec = 15;
+    showNews('🔴 Recording 15s Battle/Summit Highlight...');
+    const timer = setInterval(() => {
+      sec--;
+      document.getElementById('recBtn').innerText = `⏹️ ${sec}s`;
+      if (sec <= 0) { clearInterval(timer); recorder.stop(); }
+    }, 1000);
+  } catch (e) {
+    alert("Screen recording browser mein supported nahi hai, phone ka screen recorder use karein!");
+  }
+}
+
+// 2. CYBER WARFARE (HACK ENEMY BANK) & SPACE SATELLITE
+let satellites = 0;
+
+// 1. NUCLEAR SILO & DETERRENCE + WAR NUKE STRIKE
+let nukes = 0, spies = 1;
+function buildNuke() {
+  if (treasury < 4000) { alert("Nuclear Silo ke liye $4000 chahiye!"); return; }
+  treasury -= 4000; nukes++;
+  pushWorldNews(`☢️ NUCLEAR POWER: ${document.getElementById('nationName').innerText} tested a Thermonuclear Warhead! (Nukes: ${nukes})`);
+  showNews(`☢️ Nuclear Warhead Built! Weak nations now fear attacking you!`);
+  saveGame();
+}
+
+function fireNukeWar() {
+  if (!activeWar) return;
+  if (nukes <= 0) { alert("Aapke paas koi Nuclear Bomb nahi hai! Build menu se Nuclear Silo banao."); return; }
+  if (!confirm("⚠️ WARNING: Nuclear Strike se dushman ki poori sena aur shehar tabah ho jayega! Launch karein?")) return;
+  nukes--;
+  const W = warCanvas.width, ground = warCanvas.height - 65;
+  spawnBoom(W - 180, ground - 40, 140);
+  shakeTime = 35;
+  playBoom(55, 0.9);
+  activeWar.enemyReserve.sol = 0; activeWar.enemyReserve.tank = 0; activeWar.enemyReserve.jet = 0;
+  activeWar.enemyActive.length = 0;
+  spawnDmg(W - 220, ground - 90, '☢️ THERMONUCLEAR ANNIHILATION!', '#facc15');
+  pushWorldNews(`☢️ BREAKING: ${document.getElementById('nationName').innerText} dropped a Nuclear Bomb on ${activeWar.country.name}!`);
+}
+
+// 2. MILITARY ALLIANCES (Allied Countries send Tanks & Jets to help you in War!)
+function formAlliance(id) {
+  const c = countries.find(x => x.id === id);
+  if (!c) return;
+  if (c.allied) { alert(`${c.name} pehle se aapka Military Ally hai!`); return; }
+  if (treasury < 1000) { alert("Alliance Treaty ke liye $1000 diplomatic gift chahiye!"); return; }
+  treasury -= 1000;
+  c.allied = true;
+  pushWorldNews(`🛡️ MILITARY PACT: ${document.getElementById('nationName').innerText} & ${c.name} signed a Mutual Defense Alliance!`);
+  showNews(`🛡️ ${c.name} is now your Ally! They will send backup troops in your wars!`);
+  renderWorldList();
+}
+
+// 3. SECRET INTELLIGENCE AGENCY & UNDERCOVER SPIES
+function recruitSpy() {
+  if (treasury < 800) { alert("Spy Agent training ke liye $800 chahiye!"); return; }
+  treasury -= 800; spies++;
+  showNews(`🕵️ Secret Intelligence Agent Recruited! (Active Spies: ${spies})`);
+}
+
+function sendSpyMission(id) {
+  const c = countries.find(x => x.id === id);
+  if (!c) return;
+  if (spies <= 0) { alert("Aapke paas koi Spy Agent nahi hai! Build menu se recruit karo."); return; }
+  if (Math.random() < 0.75) {
+    const roll = Math.random();
+    if (roll < 0.25) {
+      const intelCash = Math.floor(250 + Math.random() * 400);
+      treasury += intelCash;
+      showNews(`🕵️ INTEL ONLY: Spy escaped safely from ${c.name} with secret files (+$${intelCash}), 0 casualties!`);
+    } else {
+      const killed = Math.min(c.army - 5, Math.floor(15 + Math.random() * 206));
+      const mLost = Math.min(c.missiles, Math.floor(Math.random() * 3));
+      c.army = Math.max(5, c.army - Math.max(0, killed));
+      c.missiles = Math.max(0, c.missiles - mLost);
+      showNews(`🕵️ SPY SABOTAGE: Blast eliminated ${Math.max(0, killed)} troops & ${mLost} missile(s) in ${c.name}!`);
+    }
+    pushWorldNews(`🕵️ INTEL LEAK: Mysterious explosions hit military bases in ${c.name}!`);
+  } else {
+    spies--;
+    showNews(`🚨 Spy Caught in ${c.name}! Agent lost!`, true);
+  }
+  renderWorldList();
+}
+
+// 4. 190-NATION STICKMAN WORLD CUP / OLYMPICS TOURNAMENT
+
+let activeDisaster = null, rescueChopper = null;
+function triggerDisaster() {
+  if (activeDisaster) return;
+  const isFlood = Math.random() < 0.55;
+  const locX = isFlood ? 750 : 2150;
+  activeDisaster = {
+    type: isFlood ? 'FLOOD' : 'EARTHQUAKE',
+    x: locX,
+    victims: [ { x: locX - 35, rescued: false }, { x: locX + 10, rescued: false }, { x: locX + 45, rescued: false } ],
+    timer: 1800
+  };
+  jumpTo(locX);
+  const msg = isFlood ? '🌊 FLASH FLOOD near Village Farm! Send Rescue Chopper!' : '🌋 EARTHQUAKE hit Central City! Citizens need Airlift!';
+  showNews(msg, true);
+  pushWorldNews('🚨 DISASTER: ' + msg);
+}
+
+function dispatchRescueChopper() {
+  if (!activeDisaster) return;
+  const target = activeDisaster.victims.find(v => !v.rescued);
+  if (!target) return;
+  rescueChopper = { x: activeDisaster.x - 250, y: 75, targetX: target.x, ropeLen: 0, state: 'fly' };
+  jumpTo(activeDisaster.x);
+  showNews('🚁 Army Rescue Helicopter & NDRF Team dispatched!');
+}
+
+
+// 1. LIVE STOCK MARKET & GOLD EXCHANGE
+const stocks = [
+  { id: 'defense', name: '🛡️ Astra Defense Corp', price: 120, owned: 0 },
+  { id: 'tech',    name: '💻 Quantum Chips Ltd',  price: 250, owned: 0 },
+  { id: 'solar',   name: '☀️ Surya Green Power',  price: 90,  owned: 0 },
+  { id: 'gold',    name: '🪙 Sovereign Gold ETF', price: 400, owned: 0 }
+];
+setInterval(() => {
+  stocks.forEach(st => {
+    const chg = Math.floor((Math.random() - 0.48) * (st.price * 0.14));
+    st.price = Math.max(25, st.price + chg);
+  });
+  if (document.getElementById('stockModal').style.display === 'block') openStockMarket();
+}, 4000);
+
+function openStockMarket() {
+  document.getElementById('stockList').innerHTML = stocks.map(st => `
+    <div class="nation-row">
+      <div><b>${st.name}</b><br><small style="color:#94a3b8;">Price: <b style="color:#facc15;">$${st.price}</b> | Owned: <b style="color:#4ade80;">${st.owned}</b></small></div>
+      <div style="display:flex; gap:5px;">
+        <button onclick="buyStock('${st.id}')" style="border-color:#4ade80;">+ Buy 1</button>
+        <button onclick="sellStock('${st.id}')" style="border-color:#ef4444;">- Sell 1</button>
+      </div>
+    </div>
+  `).join('');
+  if (document.getElementById('stockModal').style.display !== 'block') toggleModal('stockModal');
+}
+function buyStock(id) {
+  const st = stocks.find(x => x.id === id);
+  if (treasury < st.price) { alert("Funds kam hain!"); return; }
+  treasury -= st.price; st.owned++; openStockMarket();
+}
+function sellStock(id) {
+  const st = stocks.find(x => x.id === id);
+  if (st.owned <= 0) return;
+  treasury += st.price; st.owned--; openStockMarket();
+}
+
+// 2. SPACE AGENCY (MOON & MARS COLONIES)
+let moonBase = false, marsColony = false;
+function openSpaceAgency() {
+  document.getElementById('spaceBody').innerHTML = `
+    <div>🛰️ <b>Orbiting Satellites:</b> ${satellites} (Active Radar & Intel)</div>
+    <div style="margin-top:8px; padding:8px; background:#1e293b; border-radius:6px;">
+      <b>🌕 Moon Helium-3 Mining Base:</b> ${moonBase ? '<span style="color:#4ade80;">ACTIVE (+$45/sec Passive Income)</span>' : '<button onclick="buildSpaceBase(\'moon\')" style="border-color:#38bdf8;">🚀 Launch Moon Mission ($6000)</button>'}
+    </div>
+    <div style="margin-top:8px; padding:8px; background:#1e293b; border-radius:6px;">
+      <b>🔴 Mars Stickman Colony:</b> ${marsColony ? '<span style="color:#4ade80;">ACTIVE (+$110/sec & +500 Pop!)</span>' : '<button onclick="buildSpaceBase(\'mars\')" style="border-color:#f97316;">🚀 Launch Mars Mission ($15000)</button>'}
+    </div>
+  `;
+  if (document.getElementById('spaceModal').style.display !== 'block') toggleModal('spaceModal');
+}
+function buildSpaceBase(planet) {
+  if (planet === 'moon' && treasury >= 6000) {
+    treasury -= 6000; moonBase = true;
+    pushWorldNews(`🌕 SPACE MILESTONE: ${document.getElementById('nationName').innerText} established a Moon Base!`);
+    showNews('🌕 Moon Base Established! Helium-3 Mining Started!');
+  } else if (planet === 'mars' && treasury >= 15000) {
+    treasury -= 15000; marsColony = true; totalPopulation += 500;
+    pushWorldNews(`🔴 HISTORIC: First Stickman Colony landed on MARS!`);
+    showNews('🔴 Mars Colony Active! +500 Population & Massive Tech Boom!');
+  } else { alert("Space Mission ke liye aur funds chahiye!"); }
+  openSpaceAgency();
+}
+
+// 3. UNIVERSITY SCIENTIST RESEARCH TECH TREE
+const techTree = [
+  { id: 'laser', name: '⚡ Laser Tank Cannons', cost: 2500, done: false, desc: 'Tanks deal +50% damage in war' },
+  { id: 'agri',  name: '🌾 Bio-Tech Super Farming', cost: 1800, done: false, desc: '2x Wheat & Economy Output' },
+  { id: 'stealth', name: '✈️ 6th-Gen Stealth Jets', cost: 3500, done: false, desc: 'Fighter Jets have 2x HP & Speed' }
+];
+function openResearchLab() {
+  document.getElementById('techBody').innerHTML = techTree.map(t => `
+    <div class="nation-row">
+      <div><b>${t.name}</b><br><small style="color:#94a3b8;">${t.desc}</small></div>
+      ${t.done ? '<span style="color:#4ade80; font-weight:bold;">✅ RESEARCHED</span>' : `<button onclick="researchTech('${t.id}')" style="border-color:#c084fc;">🔬 Research ($${t.cost})</button>`}
+    </div>
+  `).join('');
+  if (document.getElementById('techModal').style.display !== 'block') toggleModal('techModal');
+}
+function researchTech(id) {
+  const t = techTree.find(x => x.id === id);
+  if (treasury < t.cost) { alert("Research grant ke liye paisa kam hai!"); return; }
+  treasury -= t.cost; t.done = true;
+  showNews(`🎓 Scientist Breakthrough: ${t.name} Unlocked!`);
+  openResearchLab();
+}
+
+// 4. CORRUPTION SCAM & SUPREME COURT ANTI-CORRUPTION RAID
+let activeScam = null;
+function conductCbiRaid() {
+  if (!activeScam) return;
+  const recovered = activeScam.amount + 600;
+  treasury += recovered;
+  jailedCount++;
+  jumpTo(2220); // Focus on Supreme Court!
+  showNews(`⚖️ SUPREME COURT VERDICT: Corrupt Officer Jailed! Recovered +$${recovered}!`);
+  pushWorldNews(`⚖️ ANTI-CORRUPTION RAID: Central Bureau arrested corrupt official & recovered $${recovered}!`);
+  activeScam = null;
+  document.getElementById('scamBar').style.display = 'none';
+}
+
+
+// 5. NAVAL SEA BATTLE ENGINE (Warships, Aircraft Carriers & Stealth Submarines)
+let activeNaval = null;
+const nCanvas = document.getElementById('navalCanvas'), nCtx = nCanvas.getContext('2d');
+
+function startNavalBattle(id) {
+  const target = countries.find(x => x.id === id);
+  toggleModal('worldModal');
+  document.getElementById('navalScreen').style.display = 'block';
+  nCanvas.width = window.innerWidth; nCanvas.height = window.innerHeight;
+  activeNaval = {
+    country: target,
+    yourHp: 1200,
+    enemyHp: 1000 + Math.floor(target.gdp / 12),
+    yourFleet: [
+      { type: 'destroyer', x: 110, y: nCanvas.height * 0.55, hp: 300, cd: 0 },
+      { type: 'sub', x: 150, y: nCanvas.height * 0.75, hp: 250, cd: 0 }
+    ],
+    enemyFleet: [
+      { type: 'destroyer', x: nCanvas.width - 130, y: nCanvas.height * 0.55, hp: 300, cd: 0 },
+      { type: 'carrier', x: nCanvas.width - 190, y: nCanvas.height * 0.55, hp: 500, cd: 0 },
+      { type: 'sub', x: nCanvas.width - 160, y: nCanvas.height * 0.78, hp: 260, cd: 0 }
+    ],
+    torpedoes: [],
+    enemyTimer: 0
+  };
+  requestAnimationFrame(updateNavalLoop);
+}
+
+function spawnNavalUnit(type) {
+  if (!activeNaval) return;
+  const costs = { destroyer: 500, carrier: 1200, sub: 800 };
+  if (treasury < costs[type]) { alert("Naval funds kam hain!"); return; }
+  treasury -= costs[type];
+  const seaY = nCanvas.height * 0.55;
+  activeNaval.yourFleet.push({
+    type: type, x: 90 + Math.random()*50,
+    y: type === 'sub' ? nCanvas.height * 0.74 + Math.random()*30 : seaY,
+    hp: type === 'carrier' ? 600 : 300, cd: 0
+  });
+}
+
+function fireTorpedo() {
+  if (!activeNaval || treasury < 200) return;
+  treasury -= 200;
+  playBoom(180, 0.2);
+  activeNaval.torpedoes.push({ x: 140, y: nCanvas.height * 0.74, vx: 8.5, side: 'you', dmg: 140 });
+}
+
+function exitNaval(won) {
+  const c = activeNaval.country;
+  document.getElementById('navalScreen').style.display = 'none';
+  activeNaval = null;
+  if (won) {
+    const loot = Math.floor(c.gdp * 0.35);
+    treasury += loot;
+    showNews(`🚢 NAVAL VICTORY! Destroyed ${c.name}'s Fleet! +$${loot} Sea Blockade Loot!`);
+    pushWorldNews(`🚢 SEA BATTLE: ${document.getElementById('nationName').innerText} Navy crushed ${c.name}'s Warships!`);
+  }
+}
+
+function updateNavalLoop() {
+  if (!activeNaval) return;
+  const W = nCanvas.width, H = nCanvas.height, seaLine = H * 0.55;
+  nCtx.fillStyle = '#090d16'; nCtx.fillRect(0, 0, W, seaLine);
+  nCtx.fillStyle = '#0369a1'; nCtx.fillRect(0, seaLine, W, H - seaLine);
+  nCtx.fillStyle = '#0c4a6e'; nCtx.fillRect(0, seaLine + 55, W, H - seaLine - 55); // Deep Underwater Zone
+
+  function drawShip(u, isYou) {
+    const dir = isYou ? 1 : -1;
+    nCtx.fillStyle = isYou ? '#38bdf8' : '#ef4444';
+    if (u.type === 'sub') {
+      nCtx.beginPath(); nCtx.ellipse(u.x, u.y, 32, 8, 0, 0, Math.PI*2); nCtx.fill();
+      nCtx.fillRect(u.x - 5, u.y - 14, 10, 8);
+    } else if (u.type === 'carrier') {
+      nCtx.fillRect(u.x - 45, seaLine - 12, 90, 14);
+      nCtx.fillStyle = '#94a3b8'; nCtx.fillRect(u.x - 15, seaLine - 24, 22, 12);
+    } else {
+      nCtx.fillRect(u.x - 28, seaLine - 9, 56, 11);
+      nCtx.fillRect(u.x - 8, seaLine - 18, 16, 9);
+    }
+  }
+
+  activeNaval.yourFleet.forEach(u => {
+    if (u.x < W * 0.4) u.x += 0.5;
+    drawShip(u, true);
+    u.cd++;
+    if (u.cd > 75) { u.cd = 0; activeNaval.torpedoes.push({ x: u.x + 25, y: u.y, vx: 7.5, side: 'you', dmg: u.type==='carrier'?95:55 }); }
+  });
+  activeNaval.enemyFleet.forEach(u => {
+    if (u.x > W * 0.6) u.x -= 0.5;
+    drawShip(u, false);
+    u.cd++;
+    if (u.cd > 80) { u.cd = 0; activeNaval.torpedoes.push({ x: u.x - 25, y: u.y, vx: -7.5, side: 'enemy', dmg: u.type==='carrier'?85:50 }); }
+  });
+
+  for (let i = activeNaval.torpedoes.length - 1; i >= 0; i--) {
+    const t = activeNaval.torpedoes[i]; t.x += t.vx;
+    nCtx.fillStyle = t.side === 'you' ? '#fde047' : '#f97316';
+    nCtx.fillRect(t.x, t.y - 2, 14, 4);
+    if (t.side === 'you' && t.x >= W - 140) {
+      activeNaval.enemyHp -= t.dmg; playBoom(140, 0.15); activeNaval.torpedoes.splice(i, 1);
+    } else if (t.side === 'enemy' && t.x <= 140) {
+      activeNaval.yourHp -= t.dmg; playBoom(140, 0.15); activeNaval.torpedoes.splice(i, 1);
+    }
+  }
+
+  document.getElementById('navalYourHp').innerText = `Your Fleet: ${Math.max(0, activeNaval.yourHp)} HP`;
+  document.getElementById('navalEnemyHp').innerText = `${activeNaval.country.name} Fleet: ${Math.max(0, activeNaval.enemyHp)} HP`;
+  document.getElementById('navalCash').innerText = `Funds: $${Math.floor(treasury)}`;
+
+  if (activeNaval.enemyHp <= 0) { exitNaval(true); return; }
+  if (activeNaval.yourHp <= 0) { alert("Enemy Navy ne aapke fleet ko peeche dhakel diya!"); exitNaval(false); return; }
+  requestAnimationFrame(updateNavalLoop);
+}
+
+
+// 1. ZERO-MB SYNTHESIZER BACKGROUND MUSIC ENGINE
+let bgmOn = false, bgmStep = 0;
+const peaceNotes = [261.6, 329.6, 392.0, 523.3, 392.0, 329.6, 293.7, 349.2];
+const warNotes   = [110.0, 110.0, 130.8, 110.0, 146.8, 130.8, 98.0,  110.0];
+
+
+// PLAYER AVATAR SYSTEM (Live Aging, Car Crash Damage, Combat & Succession)
+let avatarMode = false;
+let playerAv = { name: 'Vikram', x: 2200, y: 0, vy: 0, hp: 100, maxHp: 100, age: 25, ageTicks: 0, dir: 1, dead: false };
+let avInput = { left: false, right: false };
+let avBullets = [];
+
+function toggleAvatarMode() {
+  avatarMode = !avatarMode;
+  document.getElementById('avatarToggleBtn').innerText = avatarMode ? '🕹️ Avatar: ON' : '🕹️ Avatar: OFF';
+  document.getElementById('avatarPad').style.display = avatarMode ? 'flex' : 'none';
+  document.getElementById('avatarHudBar').style.display = avatarMode ? 'flex' : 'none';
+  if (avatarMode) {
+    playerAv.x = cameraX + canvas.width / 2;
+    showNews(`🕹️ Controlling ${playerAv.name} (Age ${Math.floor(playerAv.age)})! Watch out for speeding cars & gunfire!`);
+  }
+}
+
+function jumpAvatar() {
+  if (playerAv.y === 0) playerAv.vy = -8.5;
+}
+
+
+let activeChat = null;
+function talkToNearby() {
+  if (!avatarMode || playerAv.dead) return;
+  let speaker = 'Citizen', reply = 'Namaste Leader! Our city is growing fast!';
+  const nearbyCit = citizens.find(c => Math.abs(c.x - playerAv.x) < 65);
+  if (Math.abs(playerAv.x - borderX) < 120) {
+    speaker = 'Border Soldier';
+    reply = 'Jai Hind Sir! All border posts are on high alert!';
+  } else if (Math.abs(playerAv.x - policeCar.x) < 100) {
+    speaker = 'Police Officer';
+    reply = 'Patrolling the streets Sir! Law and order is under control.';
+  } else if (nearbyCit) {
+    const lines = [
+      'Thank you for building parks and hospitals for us!',
+      'Factory production is booming, economy feels strong!',
+      'We feel safe with our Police and Army guarding us!',
+      'Hope we win the next World Cup trophy!'
+    ];
+    reply = lines[Math.floor(Math.random() * lines.length)];
+  } else {
+    reply = 'Hello citizens! Keep working hard to build our nation!';
+  }
+  activeChat = { x: playerAv.x, you: `Hello ${speaker}! How is everything?`, them: reply, timer: 240 };
+  approvalRating = Math.min(100, approvalRating + 2);
+}
+
+function shootAvatarGun() {
+  if (!avatarMode || playerAv.dead) return;
+  playBoom(340, 0.09);
+  avBullets.push({ x: playerAv.x + playerAv.dir * 16, y: playerAv.y, vx: playerAv.dir * 13 });
+}
+
+function killAvatar(reason) {
+  if (playerAv.dead) return;
+  playerAv.dead = true;
+  playerAv.hp = 0;
+  document.getElementById('deathReason').innerText = `${playerAv.name} (Age ${Math.floor(playerAv.age)}) died due to: ${reason}. Choose a new successor to lead ${document.getElementById('nationName').innerText}!`;
+  document.getElementById('deathModal').style.display = 'block';
+  pushWorldNews(`⚰️ NATIONAL MOURNING: Leader ${playerAv.name} passed away (${reason})!`);
+}
+
+function spawnNewAvatar() {
+  const n = document.getElementById('newAvName').value.trim() || 'Aryan';
+  playerAv = { name: n, x: 2200, y: 0, vy: 0, hp: 100, maxHp: 100, age: 22, ageTicks: 0, dir: 1, dead: false };
+  document.getElementById('deathModal').style.display = 'none';
+  showNews(`👑 Long Live ${n}! New Leader (Age 22) sworn in!`);
+}
+
+function toggleMusic() {
+  bgmOn = !bgmOn;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  document.getElementById('bgmBtn').innerText = bgmOn ? '🎵 Music: ON' : '🎵 Music: OFF';
+  showNews(bgmOn ? '🎵 Ambient Game Soundtrack Enabled!' : '🔇 Music Muted');
+}
+
+setInterval(() => {
+  if (!bgmOn) return;
+  try {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const isBattle = Boolean(activeWar || activeNaval);
+    const notes = isBattle ? warNotes : peaceNotes;
+    const freq = notes[bgmStep % notes.length];
+    bgmStep++;
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = isBattle ? 'sawtooth' : 'sine';
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(isBattle ? 0.05 : 0.035, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.45);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.48);
+  } catch(e) {}
+}, 520);
+
+// 2. NATIONAL BELIEF & CULTURE SYSTEM (Spiritual vs Rationalist/Secular vs Pluralist)
+let nationalBelief = 'pluralist';
+function openBeliefModal() {
+  const labels = {
+    spiritual: '🛕 Spiritual & Traditional Heritage (High Citizen Unity & Peace)',
+    rational:  '🔬 Rationalist & Secular Society (Accelerated Science & Industry)',
+    pluralist: '⚖️ Pluralist & Diverse Nation (Global Tourism & Trade Boost)'
+  };
+  const popSplit = `Religious/Spiritual: ${nationalBelief==='spiritual'?'78%':(nationalBelief==='rational'?'32%':'55%')} | Rationalist/Non-Religious: ${nationalBelief==='rational'?'68%':(nationalBelief==='spiritual'?'22%':'45%')}`;
+  document.getElementById('beliefStatus').innerHTML = `<b>Current Policy:</b> ${labels[nationalBelief]}<br><small style="color:#facc15;">Demographics: ${popSplit}</small>`;
+  if (document.getElementById('beliefModal').style.display !== 'block') toggleModal('beliefModal');
+}
+function setBelief(mode) {
+  nationalBelief = mode;
+  openBeliefModal();
+  showNews(`🕊️ National Culture & Belief Policy updated to ${mode.toUpperCase()}!`);
+  saveGame();
+}
+
+function openWorldCup() {
+  if (treasury < 600) { alert("World Cup Team bhejne ke liye $600 chahiye!"); return; }
+  treasury -= 600;
+  const myName = document.getElementById('nationName').innerText;
+  const rivals = [countries[0].name, countries[1].name, countries[4].name, countries[6].name];
+  const winChance = 0.35 + Math.min(0.4, totalPopulation / 5000);
+  if (Math.random() < winChance) {
+    treasury += 3500;
+    totalPopulation += 120;
+    showNews(`🏆 CHAMPIONS! ${myName} won the 190-Nation Stickman World Cup! +$3500 & +120 Pop!`);
+    pushWorldNews(`🏆 WORLD CUP FINAL: ${myName} defeated ${rivals[Math.floor(Math.random()*rivals.length)]} to lift the Trophy!`);
+  } else {
+    const champ = rivals[Math.floor(Math.random()*rivals.length)];
+    showNews(`🥈 Semi-Final Exit! ${champ} won the World Cup this season.`, true);
+    pushWorldNews(`🏆 WORLD CUP FINAL: ${champ} crowned World Champions!`);
+  }
+}
+
+function launchSatellite() {
+  if (treasury < 2500) { alert("Space Satellite ke liye $2500 chahiye!"); return; }
+  treasury -= 2500; satellites++;
+  showNews(`🛰️ Spy Satellite #${satellites} in Orbit! Global Intel & Tech Income Boosted!`);
+  saveGame();
+}
+
+function cyberHack(id) {
+  const c = countries.find(x => x.id === id);
+  if (!c) return;
+  if (treasury < 500) { alert("Cyber Attack ke liye $500 chahiye!"); return; }
+  treasury -= 500;
+  if (Math.random() < Math.min(0.95, 0.68 + satellites * 0.12)) {
+    const stolen = Math.floor(c.gdp * 0.25);
+    treasury += stolen;
+    c.army = Math.max(10, Math.floor(c.army * 0.9));
+    showNews(`💻 CYBER HACK SUCCESS! Drained $${stolen} from ${c.name}'s Central Bank!`);
+  } else {
+    showNews(`⚠️ Cyber Firewall Blocked! ${c.name} traced your hack!`, true);
+  }
+  renderWorldList();
+}
+
+// 3. CUSTOM SCENARIO & MOD EDITOR (190 NATIONS)
+function openModEditor() {
+  const sel = document.getElementById('modCountrySelect');
+  sel.innerHTML = countries.map(c => `<option value="${c.id}">#${c.id} ${c.flag || '🏳️'} ${c.name}</option>`).join('');
+  loadModCountry();
+  toggleModal('modModal');
+}
+function loadModCountry() {
+  const c = countries.find(x => x.id == document.getElementById('modCountrySelect').value);
+  if (!c) return;
+  document.getElementById('modFlag').value = c.flag || '🏳️';
+  document.getElementById('modName').value = c.name;
+  document.getElementById('modArmy').value = c.army;
+}
+function saveModCountry() {
+  const c = countries.find(x => x.id == document.getElementById('modCountrySelect').value);
+  if (!c) return;
+  c.flag = document.getElementById('modFlag').value || '🏳️';
+  c.name = document.getElementById('modName').value || c.name;
+  c.army = Math.max(10, parseInt(document.getElementById('modArmy').value) || c.army);
+  openModEditor();
+  showNews(`🛠️ Mod Updated: ${c.flag} ${c.name} (Army: ${c.army})`);
+}
+function loadWW3Preset() {
+  countries.slice(0, 15).forEach((c, i) => {
+    c.army = 4000 + i * 200; c.tanks = 80; c.jets = 60; c.missiles = 30;
+  });
+  treasury += 15000;
+  toggleModal('modModal');
+  showNews('🔥 2030 WW3 SCENARIO LOADED! All Top 15 Nations Armed to the Teeth!', true);
+}
+function exportModCode() {
+  const modData = btoa(unescape(encodeURIComponent(JSON.stringify(countries.slice(0, 30).map(c => ({ id: c.id, name: c.name, flag: c.flag || '🏳️', army: c.army }))))));
+  prompt("Copy this Scenario Code & share with friends:", modData);
+}
+function importModCode() {
+  const code = prompt("Paste Friend's Scenario Code:");
+  if (!code) return;
+  try {
+    const arr = JSON.parse(decodeURIComponent(escape(atob(code))));
+    arr.forEach(m => { const c = countries.find(x => x.id === m.id); if (c) { c.name = m.name; c.flag = m.flag; c.army = m.army; } });
+    toggleModal('modModal');
+    showNews('📥 Custom Scenario Mod Loaded Successfully!');
+  } catch(e) { alert("Invalid Scenario Code!"); }
+}
+
+function renameNation() {
+  openCustomInput('🏳️ Rename Your Nation', 'Apne Desh ka naya naam likho:', document.getElementById('nationName').innerText, false, 0, (n) => {
+    if (n && n.trim()) {
+      document.getElementById('nationName').innerText = n.trim();
+      document.getElementById('territorySwitch').options[0].text = "🏠 Home: " + n.trim();
+      saveGame();
+    }
+  });
+}
+
+let WORLD_WIDTH = 12000, borderX = 5200, activeTerritory = 'home';
+let cameraX = 1800, isDragging = false, startDragX = 0, startCamX = 0;
+canvas.addEventListener('pointerdown', e => { isDragging = true; startDragX = e.clientX; startCamX = cameraX; });
+window.addEventListener('pointermove', e => {
+  if (!isDragging) return;
+  cameraX = Math.max(0, Math.min(WORLD_WIDTH - canvas.width, startCamX - (e.clientX - startDragX) * 1.8));
+});
+window.addEventListener('pointerup', () => isDragging = false);
+function jumpTo(x) { cameraX = Math.max(0, Math.min(WORLD_WIDTH - canvas.width, x - canvas.width / 2)); }
+
+function switchTerritory() {
+  activeTerritory = document.getElementById('territorySwitch').value;
+  cameraX = 1500;
+  showNews(`✈️ Traveled to ${activeTerritory === 'home' ? document.getElementById('nationName').innerText : activeTerritory}!`);
+}
+
+
+let terrorBullets = [], terrorKillTimer = 0;
+
+
+let armyCommandos = [];
+function getLocationName(x) {
+  let nearest = 'Highway';
+  let minDist = 99999;
+  buildings.filter(b => (b.territory || 'home') === activeTerritory).forEach(b => {
+    const d = Math.abs(b.x - x);
+    if (d < minDist) { minDist = d; nearest = b.name.split(' [')[0]; }
+  });
+  return minDist < 350 ? `Near ${nearest}` : (x > borderX ? 'At Border Outpost' : `Sector ${Math.floor(x/1000)}K px`);
+}
+
+function revengeAttack() {
+  if (window.terrorSponsor && !window.terrorSponsor.conquered) {
+    openAttackPrep(window.terrorSponsor.id);
+  }
+}
+
+function locateThreat() {
+  if (terrorists.length > 0) jumpTo(terrorists[0].x);
+  else if (criminals.length > 0) jumpTo(criminals[0].x);
+}
+function dispatchPoliceToThreat() {
+  if (policeCount <= 0) { alert("Shehar mein koi Police nahi bachi! Build menu se Police bharti karo."); return; }
+  const target = terrorists.length > 0 ? terrorists[0] : (rebels.find(r => r.territory === activeTerritory) || criminals[0]);
+  if (!target) return;
+  policeCar.x = target.x - 55;
+  jumpTo(target.x);
+  showNews(`🚓 Police Squad reached ${getLocationName(target.x)}! Encounter Started!`);
+}
+function dispatchArmyToThreat() {
+  if (myTotalArmy <= 0) { alert("Aapke paas koi Army nahi hai!"); return; }
+  if (terrorists.length === 0) return;
+  const target = terrorists[0];
+  if (armyCommandos.length === 0) {
+    const count = Math.min(4, myTotalArmy);
+    for (let i = 0; i < count; i++) armyCommandos.push({ x: target.x - 90 - i*16, cd: 0 });
+  } else {
+    armyCommandos.forEach((c, i) => c.x = target.x - 80 - i*16);
+  }
+  jumpTo(target.x);
+  showNews(`🪖 Army Special Squad deployed ${getLocationName(target.x)}!`);
+}
+
+
+function openCustomInput(title, desc, defaultVal, isNumber, maxNum, onSave) {
+  document.getElementById('ciTitle').innerText = title;
+  document.getElementById('ciDesc').innerText = desc;
+  const inp = document.getElementById('ciTextVal');
+  const sld = document.getElementById('ciSlider');
+  inp.type = isNumber ? 'number' : 'text';
+  inp.value = defaultVal;
+  if (isNumber) {
+    sld.style.display = 'block'; sld.max = maxNum; sld.value = defaultVal;
+  } else {
+    sld.style.display = 'none';
+  }
+  document.getElementById('ciConfirmBtn').onclick = () => {
+    onSave(inp.value);
+    toggleModal('customInputModal');
+  };
+  toggleModal('customInputModal');
+}
+
+function setBorderGuards() {
+  openCustomInput(
+    '🛡️ Border Guard Deployment',
+    `Total Army: ${myTotalArmy} soldiers. Slider ya number se border guards chuno (0 se ${myTotalArmy}):`,
+    borderGuards, true, myTotalArmy,
+    (val) => {
+      if (val !== '' && !isNaN(val)) {
+        borderGuards = Math.max(0, Math.min(myTotalArmy, parseInt(val)));
+        showNews(`🛡️ Border Guard Force: ${borderGuards} Soldiers on Border!`);
+        saveGame();
+      }
+    }
+  );
+}
+
+function shootTerrorists() {
+  if (terrorists.length === 0) return;
+  if (borderGuards <= 0) {
+    alert("⚠️ Border par koi soldier tainat nahi hai! Upar '🛡️ Guard' button dabakar border par army bhejo!");
+    return;
+  }
+  const targetX = terrorists[0].x;
+  jumpTo(borderX + 40);
+  playBoom(320, 0.12);
+  const shots = Math.min(4, borderGuards);
+  for (let i = 0; i < shots; i++) {
+    terrorBullets.push({ x: borderX - 35, y: canvas.height - 76 - i*3, vx: 14 });
+  }
+}
+
+let timeMinutes = 360, timeSpeed = 1, treasury = 12000, totalPopulation = 500;
+let myTotalArmy = 15, borderGuards = 6, myTanks = 2, myJets = 2, myAirDef = 1, policeCount = 3; let terrorists = [], criminals = [], rebels = [], jailedCount = 0, approvalRating = 78, electionTimer = 0; let policeCar = { x: 2520, dir: 1 };
+
+const inventory = {
+  steel:    { name: 'Steel (Tons)',      qty: 80, basePrice: 22 },
+  wheat:    { name: 'Wheat (Tons)',      qty: 120, basePrice: 12 },
+  chips:    { name: 'Microchips (Box)',  qty: 25, basePrice: 65 },
+  medicine: { name: 'Medicine (Crates)', qty: 50, basePrice: 35 },
+  oil:      { name: 'Crude Oil (Bbl)',   qty: 40, basePrice: 45 }
+};
+const itemKeys = Object.keys(inventory);
+function updateStockUI() {
+  document.getElementById('stockBar').innerHTML = `<b>📦 Stock:</b> ` +
+    Object.values(inventory).map(i => `${i.name.split(' ')[0]}: <span style="color:#facc15;">${Math.floor(i.qty)}</span>`).join(' | ');
+}
+
+const realNations = [
+  "Bharat", "America", "Sino", "Rus", "Nippon", "Germania", "Britannia", "Francia", "Brasilia", "Italya",
+  "Canadia", "Koryo", "Aussie", "Hispania", "Mexica", "Indos", "Turkia", "Arabia", "Helvetia", "Polonia",
+  "Svecia", "Belgia", "Argenta", "Norvegia", "Austria", "Irania", "Israel", "Aegyptus", "Africa", "Nigeria",
+  "Viet", "Thai", "Malaya", "Singapura", "Philippa", "Pakistana", "Bangla", "Lanka", "Nepala", "Bhutana"
+];
+const countries = [];
+for (let i = 1; i <= 190; i++) {
+  const name = i <= realNations.length ? realNations[i-1] : `Republic-${i}`;
+  const isSuper = i <= 12, isMed = i > 12 && i <= 60;
+  countries.push({
+    id: i, name: name,
+    gdp: isSuper ? Math.floor(3500 + Math.random()*6500) : (isMed ? Math.floor(800 + Math.random()*2500) : Math.floor(120 + Math.random()*600)),
+    army: isSuper ? Math.floor(2500 + Math.random()*2500) : (isMed ? Math.floor(300 + Math.random()*900) : Math.floor(45 + Math.random()*110)),
+    tanks: isSuper ? Math.floor(40 + Math.random()*60) : (isMed ? Math.floor(5 + Math.random()*20) : 0),
+    jets: isSuper ? Math.floor(30 + Math.random()*50) : (isMed ? Math.floor(3 + Math.random()*12) : 0),
+    missiles: isSuper ? Math.floor(15 + Math.random()*25) : (isMed ? Math.floor(2 + Math.random()*6) : 0),
+    wants: itemKeys[i % itemKeys.length], conquered: false
+  });
+}
+
+function renderWorldList() {
+  const q = (document.getElementById('countrySearch').value || '').toLowerCase();
+  const filtered = countries.filter(c => c.name.toLowerCase().includes(q) || String(c.id) === q);
+  document.getElementById('worldList').innerHTML = filtered.map(c => `
+    <div class="nation-row">
+      <div>
+        <b>#${c.id} ${c.flag || '🏳️'} ${c.name}</b> ${c.conquered ? '<span style="color:#c084fc;">[ANNEXED]</span>' : (c.allied ? '<span style="color:#38bdf8;">[ALLY]</span>' : '')}
+        <br><small style="color:#94a3b8;">🪖 Army: <b style="color:#ef4444;">${c.army}</b> | 🚜 ${c.tanks} | ✈️ ${c.jets} | 🚀 ${c.missiles} | GDP: $${c.gdp}B</small>
+      </div>
+      ${c.conquered ? `<div style="display:flex; gap:4px;"><button onclick="renameAnnexed(${c.id})" style="border-color:#facc15;">✏️ Rename</button><button onclick="visitAnnexed('${c.name}')" style="border-color:#c084fc;">✈️ Visit</button></div>` : `
+      <div style="display:flex; gap:5px;">
+        <button onclick="formAlliance(${c.id})" style="border-color:#38bdf8;">🛡️ Ally</button><button onclick="sendSpyMission(${c.id})" style="border-color:#facc15;">🕵️ Spy</button><button onclick="cyberHack(${c.id})" style="border-color:#c084fc;">💻 Hack</button><button onclick="openSummit(${c.id})" style="border-color:#4ade80;">🤝 Deal</button>
+        <button onclick="startNavalBattle(${c.id})" style="background:#0369a1; border-color:#38bdf8;">🚢 Sea War</button><button onclick="openAttackPrep(${c.id})" style="background:#991b1b; border-color:#ef4444;">⚔️ Land</button>
+      </div>`}
+    </div>
+  `).join('');
+}
+
+
+function renameAnnexed(id) {
+  const c = countries.find(x => x.id === id);
+  if (!c) return;
+  const oldName = c.name;
+  const nn = prompt("Is jeete hue desh ka naya naam likho:", oldName);
+  if (nn && nn.trim()) {
+    c.name = nn.trim();
+    const sel = document.getElementById('territorySwitch');
+    for (let i = 0; i < sel.options.length; i++) {
+      if (sel.options[i].value === oldName) {
+        sel.options[i].value = c.name;
+        sel.options[i].text = '🚩 Annexed: ' + c.name;
+      }
+    }
+    if (activeTerritory === oldName) activeTerritory = c.name;
+    renderWorldList();
+    saveGame();
+  }
+}
+
+function visitAnnexed(name) { toggleModal('worldModal'); document.getElementById('territorySwitch').value = name; switchTerritory(); }
+
+let prepTarget = null;
+function openAttackPrep(id) {
+  prepTarget = countries.find(x => x.id === id);
+  toggleModal('worldModal');
+  document.getElementById('prepTitle').innerText = `⚔️ Attack Plan: ${prepTarget.name}`;
+  document.getElementById('prepEnemyInfo').innerHTML =
+    `<b>Enemy Forces:</b> 🪖 ${prepTarget.army} Soldiers | 🚜 ${prepTarget.tanks} Tanks | ✈️ ${prepTarget.jets} Jets | 🚀 ${prepTarget.missiles} Missiles<br>` +
+    `<b>Your Available:</b> 🪖 ${myTotalArmy} Soldiers | 🚜 ${myTanks} Tanks | ✈️ ${myJets} Jets`;
+  document.getElementById('availSol').innerText = myTotalArmy;
+  document.getElementById('availTank').innerText = myTanks;
+  document.getElementById('availJet').innerText = myJets;
+  document.getElementById('sendSol').value = Math.min(myTotalArmy, Math.max(1, Math.min(50, myTotalArmy)));
+  document.getElementById('sendTank').value = Math.min(myTanks, 1);
+  document.getElementById('sendJet').value = Math.min(myJets, 1);
+  const yourPow = myTotalArmy + myTanks * 25 + myJets * 35;
+  const enemyPow = prepTarget.army + prepTarget.tanks * 25 + prepTarget.jets * 35;
+  document.getElementById('demandSurrenderBtn').style.display = (yourPow > enemyPow * 2.2) ? 'inline-block' : 'none';
+  toggleModal('prepModal');
+}
+
+function demandSurrender() {
+  if (!prepTarget) return;
+  if (Math.random() < 0.72) { toggleModal('prepModal'); conquerSuccess(prepTarget, true); }
+  else { alert(`${prepTarget.name} ne surrender se mana kar diya!`); document.getElementById('demandSurrenderBtn').style.display = 'none'; }
+}
+
+function conquerSuccess(c, bySurrender = false) {
+  c.conquered = true; WORLD_WIDTH += 12000; totalPopulation += 250;
+  const loot = Math.floor(c.gdp * 0.4); treasury += loot;
+  buildings.push(
+    { territory: c.name, name: c.name + ' Town Hall', x: 1600, w: 140, h: 80, color: '#7e22ce', type: 'work' },
+    { territory: c.name, name: c.name + ' State Jail', x: 2200, w: 130, h: 75, color: '#334155', type: 'jail' },
+    { territory: c.name, name: c.name + ' Border', x: borderX, w: 50, h: 110, color: '#dc2626', type: 'border' }
+  );
+  const sel = document.getElementById('territorySwitch'), opt = document.createElement('option');
+  opt.value = c.name; opt.text = `🚩 Annexed: ${c.name}`; sel.appendChild(opt); sel.value = c.name;
+  activeTerritory = c.name; cameraX = 1500;
+  showNews(bySurrender ? `🏳️ ${c.name} SURRENDERED! +$${loot} & +12K px!` : `🏆 ${c.name} CONQUERED! +$${loot} & +12K px!`);
+}
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playBoom(freq = 120, dur = 0.25) {
+  try {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(25, audioCtx.currentTime + dur);
+    gain.gain.setValueAtTime(0.16, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + dur);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + dur);
+  } catch(e) {}
+}
+
+let activeWar = null, explosions = [], dmgTexts = [], shakeTime = 0, cmdX = 105;
+const warCanvas = document.getElementById('warCanvas'), wCtx = warCanvas.getContext('2d');
+function spawnBoom(x, y, size = 26) { explosions.push({ x, y, r: 4, maxR: size, alpha: 1 }); if (size >= 25) shakeTime = 9; playBoom(size >= 30 ? 95 : 220, size >= 30 ? 0.32 : 0.12); }
+function spawnDmg(x, y, txt, col = '#fde047') { dmgTexts.push({ x, y, txt, col, life: 32 }); }
+
+function launchSelectedAttack() {
+  const s = Math.min(myTotalArmy, Math.max(1, parseInt(document.getElementById('sendSol').value) || 1));
+  const t = Math.min(myTanks, Math.max(0, parseInt(document.getElementById('sendTank').value) || 0));
+  const j = Math.min(myJets, Math.max(0, parseInt(document.getElementById('sendJet').value) || 0));
+  if (myTotalArmy < 1) { alert("Aapke paas koi army nahi hai!"); return; }
+  myTotalArmy -= s; myTanks -= t; myJets -= j;
+  toggleModal('prepModal');
+  document.getElementById('warScreen').style.display = 'block';
+  warCanvas.width = window.innerWidth; warCanvas.height = window.innerHeight;
+  const W = warCanvas.width, ground = warCanvas.height - 65;
+  const enemyCivs = [];
+  for (let i = 0; i < 8; i++) enemyCivs.push({ x: W - 120 - Math.random()*180, dir: Math.random()<0.5?1:-1, phase: Math.random()*6 });
+
+  activeWar = {
+    country: prepTarget,
+    yourReserve: {
+      sol: s + countries.filter(x => x.allied).length * 15,
+      tank: t + countries.filter(x => x.allied).length * 1,
+      jet: j + countries.filter(x => x.allied).length * 1
+    },
+    enemyReserve: { sol: prepTarget.army, tank: prepTarget.tanks, jet: prepTarget.jets, missiles: prepTarget.missiles },
+    yourActive: [], enemyActive: [], enemyCivilians: enemyCivs,
+    enemyBuildings: [
+      { name: prepTarget.name + ' Market', x: W - 250, w: 60, h: 40, color: '#ea580c' },
+      { name: 'Hospital', x: W - 180, w: 55, h: 52, color: '#0284c7' },
+      { territory: 'home', name: 'Central Bank', x: W - 115, w: 55, h: 64, color: '#059669' }
+    ],
+    bullets: [], missiles: [], enemyMissileTimer: 0
+  };
+  cmdX = 105; requestAnimationFrame(updateWarLoop);
+}
+
+function reinforceWar(type) {
+  if (!activeWar) return;
+  if (type === 'infantry' && treasury >= 400) { treasury -= 400; activeWar.yourReserve.sol += 10; }
+  if (type === 'tank' && treasury >= 500) { treasury -= 500; activeWar.yourReserve.tank += 1; }
+  if (type === 'jet' && treasury >= 700) { treasury -= 700; activeWar.yourReserve.jet += 1; }
+}
+
+function deployDroneSwarm() {
+  if (!activeWar || treasury < 450) { alert("AI Drone Swarm ke liye $450 chahiye!"); return; }
+  treasury -= 450;
+  for (let i = 0; i < 6; i++) {
+    activeWar.yourActive.push({
+      type: 'drone', x: 85 + i*12, y: 95 + (i%3)*18,
+      hp: 90, maxHp: 90, speed: 4.8, range: 160, dmg: 16, cd: 0
+    });
+  }
+  playBoom(480, 0.15);
+}
+
+function fireHypersonic() {
+  if (!activeWar || treasury < 1100) { alert("Hypersonic Missile ke liye $1100 chahiye!"); return; }
+  treasury -= 1100;
+  activeWar.missiles.push({ x: 95, y: warCanvas.height - 135, vx: 18, vy: -3.2, side: 'you', hyper: true });
+  playBoom(600, 0.2);
+}
+
+function fireWarMissile() {
+  if (!activeWar || treasury < 600) { alert("Missile ke liye $600 chahiye!"); return; }
+  treasury -= 600; activeWar.missiles.push({ x: 95, y: warCanvas.height - 120, vx: 9.5, vy: -6, side: 'you' });
+}
+function playerFireGun() {
+  if (!activeWar) return;
+  const ground = warCanvas.height - 65;
+  cmdX = Math.min(warCanvas.width * 0.42, cmdX + 7); playBoom(340, 0.1);
+  for (let i = 0; i < 3; i++) activeWar.bullets.push({ x: cmdX + 18, y: ground - 18 - i*4, vx: 14, side: 'you', dmg: 28, heavy: true });
+}
+function exitWar(won) {
+  const c = activeWar.country;
+  if (activeWar) {
+    myTotalArmy += activeWar.yourReserve.sol + activeWar.yourActive.filter(u => u.type==='infantry').length;
+    myTanks += activeWar.yourReserve.tank + activeWar.yourActive.filter(u => u.type==='tank').length;
+    myJets += activeWar.yourReserve.jet + activeWar.yourActive.filter(u => u.type==='jet').length;
+  }
+  document.getElementById('warScreen').style.display = 'none'; activeWar = null;
+  if (won) conquerSuccess(c, false);
+}
+function updateWarLoop() {
+  if (!activeWar) return;
+  const W = warCanvas.width, H = warCanvas.height, ground = H - 65;
+  wCtx.save();
+  if (shakeTime > 0) { shakeTime--; wCtx.translate((Math.random()-0.5)*9, (Math.random()-0.5)*9); }
+  wCtx.fillStyle = '#0f0c1d'; wCtx.fillRect(0, 0, W, H);
+  wCtx.fillStyle = '#15803d'; wCtx.fillRect(0, ground, W, 10);
+  wCtx.fillStyle = '#1e293b'; wCtx.fillRect(0, ground + 10, W, 55);
+  wCtx.fillStyle = '#1d4ed8'; wCtx.fillRect(18, ground - 90, 58, 90);
+
+  wCtx.strokeStyle = '#38bdf8'; wCtx.lineWidth = 3;
+  wCtx.beginPath(); wCtx.arc(cmdX, ground - 26, 5, 0, Math.PI*2); wCtx.stroke();
+  wCtx.beginPath(); wCtx.moveTo(cmdX, ground - 21); wCtx.lineTo(cmdX, ground - 9); wCtx.lineTo(cmdX - 5, ground); wCtx.moveTo(cmdX, ground - 9); wCtx.lineTo(cmdX + 5, ground); wCtx.stroke();
+  wCtx.fillStyle = '#facc15'; wCtx.fillRect(cmdX - 2, ground - 18, 18, 4);
+
+  activeWar.enemyBuildings.forEach(eb => {
+    wCtx.fillStyle = eb.color; wCtx.fillRect(eb.x - eb.w/2, ground - eb.h, eb.w, eb.h);
+    wCtx.fillStyle = '#fff'; wCtx.font = '9px sans-serif'; wCtx.textAlign = 'center'; wCtx.fillText(eb.name, eb.x, ground - eb.h - 4);
+  });
+
+  if (activeWar.yourActive.length < 18) {
+    if (activeWar.yourReserve.sol > 0 && Math.random() < 0.16) { activeWar.yourReserve.sol--; activeWar.yourActive.push({ type: 'infantry', x: 80, y: ground, hp: 220, maxHp: 220, speed: 1.4, range: 95, dmg: 9, cd: 0 }); }
+    else if (activeWar.yourReserve.tank > 0 && Math.random() < 0.06) { activeWar.yourReserve.tank--; activeWar.yourActive.push({ type: 'tank', x: 80, y: ground, hp: 850, maxHp: 850, speed: 0.9, range: 170, dmg: 24, cd: 0 }); }
+    else if (activeWar.yourReserve.jet > 0 && Math.random() < 0.06) { activeWar.yourReserve.jet--; activeWar.yourActive.push({ type: 'jet', x: 80, y: 65 + Math.random()*35, hp: 500, maxHp: 500, speed: 3.5, range: 180, dmg: 28, cd: 0 }); }
+  }
+  if (activeWar.enemyActive.length < 18) {
+    if (activeWar.enemyReserve.sol > 0 && Math.random() < 0.17) { activeWar.enemyReserve.sol--; activeWar.enemyActive.push({ type: 'infantry', x: W - 85, y: ground, hp: 240, maxHp: 240, speed: 1.3, range: 90, dmg: 10, cd: 0 }); }
+    else if (activeWar.enemyReserve.tank > 0 && Math.random() < 0.06) { activeWar.enemyReserve.tank--; activeWar.enemyActive.push({ type: 'tank', x: W - 85, y: ground, hp: 900, maxHp: 900, speed: 0.9, range: 165, dmg: 26, cd: 0 }); }
+    else if (activeWar.enemyReserve.jet > 0 && Math.random() < 0.06) { activeWar.enemyReserve.jet--; activeWar.enemyActive.push({ type: 'jet', x: W - 85, y: 65 + Math.random()*35, hp: 520, maxHp: 520, speed: 3.4, range: 175, dmg: 28, cd: 0 }); }
+  }
+
+  activeWar.enemyMissileTimer++;
+  if (activeWar.enemyReserve.missiles > 0 && activeWar.enemyMissileTimer > 240) {
+    activeWar.enemyMissileTimer = 0; activeWar.enemyReserve.missiles--;
+    activeWar.missiles.push({ x: W - 95, y: ground - 80, vx: -9, vy: -5.8, side: 'enemy' });
+  }
+
+  function processUnits(list, enemiesList, isYou) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const u = list[i], dir = isYou ? 1 : -1;
+      let target = enemiesList.find(e => Math.abs(e.x - u.x) <= u.range);
+      if (target) {
+        u.cd++;
+        if (u.cd > 22) { u.cd = 0; activeWar.bullets.push({ x: u.x + dir*15, y: u.y - (u.type==='jet'?0:14), vx: dir*10, side: isYou?'you':'enemy', dmg: u.dmg, heavy: u.type!=='infantry' }); }
+      } else { u.x += dir * u.speed; if (isYou && u.x > W - 90) u.x = W - 90; if (!isYou && u.x < 85) u.x = 85; }
+
+      wCtx.strokeStyle = isYou ? '#38bdf8' : '#ef4444'; wCtx.fillStyle = wCtx.strokeStyle; wCtx.lineWidth = 2.2;
+      if (u.type === 'infantry') {
+        const sw = Math.sin(Date.now()*0.016 + i) * 5;
+        wCtx.beginPath(); wCtx.arc(u.x, u.y - 23, 4.2, 0, Math.PI*2); wCtx.stroke();
+        wCtx.beginPath(); wCtx.moveTo(u.x, u.y - 18); wCtx.lineTo(u.x, u.y - 8); wCtx.lineTo(u.x - sw, u.y); wCtx.moveTo(u.x, u.y - 8); wCtx.lineTo(u.x + sw, u.y); wCtx.stroke();
+        wCtx.fillRect(u.x, u.y - 15, dir * 13, 3);
+      } else if (u.type === 'tank') {
+        wCtx.fillRect(u.x - 22, u.y - 14, 44, 14); wCtx.fillRect(u.x - 11, u.y - 22, 22, 8); wCtx.fillRect(u.x + dir*10, u.y - 19, dir*18, 4);
+      } else if (u.type === 'drone') {
+        wCtx.fillStyle = '#38bdf8'; wCtx.fillRect(u.x - 7, u.y - 3, 14, 5);
+        wCtx.fillStyle = '#facc15'; wCtx.fillRect(u.x - 9, u.y - 6, 18, 2);
+      } else {
+        wCtx.beginPath(); wCtx.moveTo(u.x + dir*20, u.y); wCtx.lineTo(u.x - dir*15, u.y - 7); wCtx.lineTo(u.x - dir*15, u.y + 7); wCtx.fill();
+      }
+      wCtx.fillStyle = '#000'; wCtx.fillRect(u.x - 14, u.y - 33, 28, 4);
+      wCtx.fillStyle = isYou ? '#4ade80' : '#ef4444'; wCtx.fillRect(u.x - 14, u.y - 33, 28 * Math.max(0, u.hp / u.maxHp), 4);
+      if (u.hp <= 0) { spawnBoom(u.x, u.y - 12, u.type==='infantry'?18:34); list.splice(i, 1); }
+    }
+  }
+  processUnits(activeWar.yourActive, activeWar.enemyActive, true);
+  processUnits(activeWar.enemyActive, activeWar.yourActive, false);
+
+  for (let i = activeWar.bullets.length - 1; i >= 0; i--) {
+    const b = activeWar.bullets[i]; b.x += b.vx;
+    wCtx.fillStyle = b.side === 'you' ? '#fde047' : '#fb923c';
+    wCtx.fillRect(b.x, b.y, b.heavy ? 14 : 9, b.heavy ? 4 : 3);
+    const targets = b.side === 'you' ? activeWar.enemyActive : activeWar.yourActive;
+    const hit = targets.find(t => Math.abs(t.x - b.x) < 22);
+    if (hit) { hit.hp -= b.dmg; spawnBoom(b.x, b.y, b.heavy ? 18 : 9); spawnDmg(hit.x, hit.y - 35, `-${b.dmg}`); activeWar.bullets.splice(i, 1); continue; }
+    if (b.x < 0 || b.x > W) activeWar.bullets.splice(i, 1);
+  }
+  for (let i = activeWar.missiles.length - 1; i >= 0; i--) {
+    const m = activeWar.missiles[i]; m.x += m.vx; m.y += m.vy; m.vy += 0.14;
+    wCtx.fillStyle = m.side === 'you' ? '#38bdf8' : '#ef4444';
+    wCtx.beginPath(); wCtx.arc(m.x, m.y, 7, 0, Math.PI*2); wCtx.fill();
+    if (m.side === 'enemy' && myAirDef > 0 && m.x < W * 0.45 && Math.random() < 0.04 * myAirDef) {
+      wCtx.strokeStyle = '#38bdf8'; wCtx.lineWidth = 3; wCtx.beginPath(); wCtx.moveTo(60, ground - 90); wCtx.lineTo(m.x, m.y); wCtx.stroke();
+      spawnBoom(m.x, m.y, 28); spawnDmg(m.x, m.y - 15, '🛡️ INTERCEPTED!', '#38bdf8');
+      activeWar.missiles.splice(i, 1); continue;
+    }
+    if (m.y >= ground || (m.side === 'you' && m.x >= W - 120) || (m.side === 'enemy' && m.x <= 120)) {
+      spawnBoom(m.x, ground - 15, 55);
+      if (m.side === 'you') {
+        activeWar.enemyActive.forEach(e => { if (Math.abs(e.x - m.x) < 160) e.hp -= 200; });
+        const wiped = Math.min(activeWar.enemyReserve.sol, 25); activeWar.enemyReserve.sol -= wiped;
+        spawnDmg(m.x, ground - 60, `MISSILE HIT! -${wiped} Enemy!`, '#f97316');
+      } else {
+        activeWar.yourActive.forEach(u => { if (Math.abs(u.x - m.x) < 150) u.hp -= 150; });
+        spawnDmg(m.x, ground - 60, `ENEMY MISSILE HIT!`, '#ef4444');
+      }
+      activeWar.missiles.splice(i, 1);
+    }
+  }
+  for (let i = explosions.length - 1; i >= 0; i--) {
+    const ex = explosions[i]; ex.r += 2.2; ex.alpha -= 0.06;
+    wCtx.fillStyle = `rgba(249, 115, 22, ${Math.max(0, ex.alpha)})`; wCtx.beginPath(); wCtx.arc(ex.x, ex.y, ex.r, 0, Math.PI*2); wCtx.fill();
+    if (ex.alpha <= 0) explosions.splice(i, 1);
+  }
+  for (let i = dmgTexts.length - 1; i >= 0; i--) {
+    const d = dmgTexts[i]; d.y -= 0.8; d.life--;
+    wCtx.fillStyle = d.col; wCtx.font = 'bold 11px sans-serif'; wCtx.fillText(d.txt, d.x, d.y);
+    if (d.life <= 0) dmgTexts.splice(i, 1);
+  }
+  wCtx.restore();
+
+  const yLeft = activeWar.yourReserve.sol + activeWar.yourReserve.tank + activeWar.yourReserve.jet + activeWar.yourActive.length;
+  const eLeft = activeWar.enemyReserve.sol + activeWar.enemyReserve.tank + activeWar.enemyReserve.jet + activeWar.enemyActive.length;
+  document.getElementById('warYourStats').innerText = `Your Force: 🪖${activeWar.yourReserve.sol + activeWar.yourActive.filter(u=>u.type==='infantry').length} 🚜${activeWar.yourReserve.tank + activeWar.yourActive.filter(u=>u.type==='tank').length} ✈️${activeWar.yourReserve.jet + activeWar.yourActive.filter(u=>u.type==='jet').length}`;
+  document.getElementById('warEnemyStats').innerText = `${activeWar.country.name}: 🪖${activeWar.enemyReserve.sol + activeWar.enemyActive.filter(u=>u.type==='infantry').length} 🚜${activeWar.enemyReserve.tank + activeWar.enemyActive.filter(u=>u.type==='tank').length} ✈️${activeWar.enemyReserve.jet + activeWar.enemyActive.filter(u=>u.type==='jet').length}`;
+  document.getElementById('warCash').innerText = `Funds: $${Math.floor(treasury)}`;
+
+  if (eLeft <= 0) { exitWar(true); return; }
+  if (yLeft <= 0) { alert(`DEFEAT! Aapki poori sena (${activeWar.country.name} ke khilaf) maari gayi!`); exitWar(false); return; }
+  requestAnimationFrame(updateWarLoop);
+}
+let summitCountry = null, handshakeDone = false, summitAnim = null, yourSpeech = "", theirSpeech = "";
+const sCanvas = document.getElementById('summitCanvas'), sCtx = sCanvas.getContext('2d');
+
+function openSummit(id) {
+  summitCountry = countries.find(x => x.id === id); handshakeDone = false;
+  toggleModal('worldModal'); document.getElementById('summitScreen').style.display = 'block';
+  sCanvas.width = window.innerWidth; sCanvas.height = window.innerHeight;
+  const sel = document.getElementById('tradeItemSelect');
+  sel.innerHTML = itemKeys.map(k => `<option value="${k}" ${k===summitCountry.wants?'selected':''}>${inventory[k].name} (${Math.floor(inventory[k].qty)})</option>`).join('');
+  document.getElementById('tradeRate').value = inventory[summitCountry.wants].basePrice + 3;
+  yourSpeech = `Namaste ${summitCountry.name}! Let's sign a trade deal.`;
+  theirSpeech = `We need ${inventory[summitCountry.wants].name.split(' ')[0]}! Offer your rate.`;
+  updateBargainPreview(); drawSummitScene();
+}
+
+function updateBargainPreview() {
+  const key = document.getElementById('tradeItemSelect').value, act = document.getElementById('tradeActionSelect').value;
+  const qty = Math.max(1, parseInt(document.getElementById('tradeQty').value) || 1);
+  const rate = Math.max(1, parseInt(document.getElementById('tradeRate').value) || 1);
+  document.getElementById('bargainStatus').innerText = `${act==='export'?'Selling':'Buying'} ${qty} ${key} @ $${rate} = $${qty*rate} (Fair: $${inventory[key].basePrice})`;
+}
+
+function proposeBargain() {
+  const key = document.getElementById('tradeItemSelect').value, act = document.getElementById('tradeActionSelect').value;
+  const qty = Math.max(1, parseInt(document.getElementById('tradeQty').value) || 1);
+  const rate = Math.max(1, parseInt(document.getElementById('tradeRate').value) || 1);
+  const fair = inventory[key].basePrice, total = qty * rate;
+  if (act === 'export') {
+    if (inventory[key].qty < qty) { theirSpeech = `Not enough ${key} in your stock!`; return; }
+    if (rate > fair * 1.45) { theirSpeech = `Too costly! Max $${Math.floor(fair*1.25)}/unit.`; return; }
+    inventory[key].qty -= qty; treasury += total; handshakeDone = true; theirSpeech = `Deal done! Paid $${total}!`;
+  } else {
+    if (treasury < total) { theirSpeech = `Insufficient funds!`; return; }
+    if (rate < fair * 0.7) { theirSpeech = `Too low! Min $${Math.floor(fair*0.85)}/unit.`; return; }
+    inventory[key].qty += qty; treasury -= total; handshakeDone = true; theirSpeech = `Shipped ${qty} ${key} to you!`;
+  }
+  updateBargainPreview();
+}
+function closeSummit() { cancelAnimationFrame(summitAnim); document.getElementById('summitScreen').style.display = 'none'; }
+
+function drawSpeechBubble(c, x, y, text, col) {
+  c.font = 'bold 11px sans-serif';
+  const w = Math.min(230, Math.max(120, c.measureText(text).width + 18));
+  c.fillStyle = 'rgba(15,23,42,0.95)'; c.strokeStyle = col; c.lineWidth = 2;
+  c.beginPath(); c.roundRect(x - w/2, y - 36, w, 36, 8); c.fill(); c.stroke();
+  c.fillStyle = '#fff'; c.textAlign = 'center';
+  c.fillText(text.slice(0, 35), x, y - 21); if (text.length > 35) c.fillText(text.slice(35, 70), x, y - 8);
+}
+
+function drawSummitScene() {
+  const W = sCanvas.width, H = sCanvas.height, floor = H - 85;
+  sCtx.fillStyle = '#0f172a'; sCtx.fillRect(0, 0, W, H);
+  sCtx.fillStyle = '#1e3a8a'; sCtx.fillRect(W/2 - 150, 42, 300, 42);
+  sCtx.fillStyle = '#fff'; sCtx.font = 'bold 13px sans-serif'; sCtx.textAlign = 'center';
+  sCtx.fillText(`${document.getElementById('nationName').innerText}  &  ${summitCountry.name}`, W/2, 68);
+  sCtx.fillStyle = '#334155'; sCtx.fillRect(0, floor, W, 85);
+
+  const leftX = handshakeDone ? W/2 - 22 : W/2 - 65, rightX = handshakeDone ? W/2 + 22 : W/2 + 65;
+  const shakeY = handshakeDone ? Math.sin(Date.now()*0.015)*4 : 0;
+  drawSpeechBubble(sCtx, leftX - 45, floor - 95, yourSpeech, '#38bdf8');
+  drawSpeechBubble(sCtx, rightX + 45, floor - 95, theirSpeech, '#facc15');
+
+  sCtx.strokeStyle = '#38bdf8'; sCtx.lineWidth = 3.5;
+  sCtx.beginPath(); sCtx.arc(leftX, floor - 72, 10, 0, Math.PI*2); sCtx.stroke();
+  sCtx.beginPath(); sCtx.moveTo(leftX, floor - 62); sCtx.lineTo(leftX, floor - 28); sCtx.lineTo(leftX - 10, floor); sCtx.moveTo(leftX, floor - 28); sCtx.lineTo(leftX + 10, floor); sCtx.stroke();
+  sCtx.beginPath(); sCtx.moveTo(leftX, floor - 52); sCtx.lineTo(handshakeDone ? W/2 : leftX + 20, floor - 45 + shakeY); sCtx.stroke();
+
+  sCtx.strokeStyle = '#facc15';
+  sCtx.beginPath(); sCtx.arc(rightX, floor - 72, 10, 0, Math.PI*2); sCtx.stroke();
+  sCtx.beginPath(); sCtx.moveTo(rightX, floor - 62); sCtx.lineTo(rightX, floor - 28); sCtx.lineTo(rightX - 10, floor); sCtx.moveTo(rightX, floor - 28); sCtx.lineTo(rightX + 10, floor); sCtx.stroke();
+  sCtx.beginPath(); sCtx.moveTo(rightX, floor - 52); sCtx.lineTo(handshakeDone ? W/2 : rightX - 20, floor - 45 + shakeY); sCtx.stroke();
+  summitAnim = requestAnimationFrame(drawSummitScene);
+}
+const buildings = [
+  { territory: 'home', name: 'Mountain Gold Mine', x: 1120, w: 135, h: 65, color: '#78350f', type: 'mine' },
+  { territory: 'home', name: 'Village Huts',         x: 350,  w: 110, h: 55, color: '#a16207', type: 'home' },
+  { territory: 'home', name: 'Wheat Farm [Wheat]',   x: 750,  w: 220, h: 28, color: '#65a30d', type: 'industry', product: 'wheat' },
+  { territory: 'home', name: 'City Apartments',      x: 1550, w: 140, h: 85, color: '#2563eb', type: 'home' },
+  { territory: 'home', name: 'Public School',        x: 1950, w: 150, h: 80, color: '#eab308', type: 'work' },
+  { territory: 'home', name: 'Central Bank',         x: 2350, w: 130, h: 95, color: '#059669', type: 'work' },
+  { territory: 'home', name: 'City Hospital',        x: 2700, w: 140, h: 80, color: '#0284c7', type: 'work' },
+  { territory: 'home', name: 'Police Station',       x: 2520, w: 120, h: 75, color: '#1d4ed8', type: 'police' },
+  { territory: 'home', name: 'Central Park',         x: 3080, w: 190, h: 20, color: '#16a34a', type: 'park' },
+  { territory: 'home', name: 'Steel Factory [Steel]',x: 3550, w: 180, h: 90, color: '#475569', type: 'industry', product: 'steel' },
+  { territory: 'home', name: 'National Border',      x: borderX, w: 50, h: 110, color: '#dc2626', type: 'border' }
+];
+
+function constructIndustry(label, productKey, color, cost) {
+  if (treasury < cost) { alert("Treasury mein paisa kam hai!"); return; }
+  treasury -= cost;
+  buildings.push({ territory: activeTerritory, name: label, x: Math.floor(cameraX + canvas.width/2), w: 165, h: 85, color: color, type: 'industry', product: productKey });
+  updateStockUI(); toggleModal('buildModal');
+}
+
+function constructBuilding(name, w, h, color, cost, popBonus) {
+  if (treasury < cost) { alert("Treasury mein paisa kam hai!"); return; }
+  treasury -= cost; totalPopulation += popBonus;
+  buildings.push({ territory: activeTerritory, name: name, x: Math.floor(cameraX + canvas.width/2), w: w, h: h, color: color, type: name.includes('Park')?'park':'work' });
+  toggleModal('buildModal');
+}
+
+const citizens = [], workList = [750, 1950, 2350, 2700, 3550], cols = ['#a3e635', '#facc15', '#34d399', '#38bdf8', '#fb923c'];
+for (let i = 0; i < 36; i++) {
+  citizens.push({ homeX: i%4===0?350:1550, workX: workList[i%5], parkX: 3080+(Math.random()*90-45), x: 1550, color: cols[i%5], pay: 15, speed: 1.1, phase: Math.random()*6 });
+}
+const cars = [{x:400,dir:1,spd:3.2,c:'#f97316',w:42},{x:1600,dir:1,spd:3.8,c:'#38bdf8',w:38},{x:2800,dir:-1,spd:3.0,c:'#eab308',w:55},{x:3800,dir:1,spd:3.5,c:'#4ade80',w:48}];
+
+function getMaxArmy() { return Math.max(1, Math.floor(totalPopulation * 0.04)); }
+
+function hirePolice() {
+  if (treasury < 200) { alert("Treasury mein paisa kam hai!"); return; }
+  treasury -= 200; policeCount += 2;
+  showNews(`🚓 Police Force Upgraded! Total Officers: ${policeCount}`);
+  saveGame();
+}
+
+function hireSoldiersBatch() {
+  const max = getMaxArmy();
+  if (myTotalArmy >= max) { alert(`4% Army Limit Full (${myTotalArmy}/${max})! Houses banakar abadi badhao.`); return; }
+  if (treasury >= 250) { treasury -= 250; myTotalArmy = Math.min(max, myTotalArmy + 5); }
+}
+function buyTank() { if (treasury >= 600) { treasury -= 600; myTanks++; } }
+function buyJet() { if (treasury >= 900) { treasury -= 900; myJets++; } }
+function buyAirDefense() { if (treasury >= 1500) { treasury -= 1500; myAirDef++; showNews('🛡️ Anti-Missile Air Defense Deployed!'); } }
+function toggleSpeed() { timeSpeed = timeSpeed === 1 ? 5 : 1; document.getElementById('spdBtn').innerText = timeSpeed + 'x'; }
+
+function drawStickman(wx, y, color, phase, hasGun = false, gear = '') {
+  const sx = wx - cameraX;
+  if (sx < -30 || sx > canvas.width + 30) return;
+  ctx.strokeStyle = color; ctx.lineWidth = 2.2;
+  const swing = Math.sin(phase) * 6;
+  ctx.beginPath(); ctx.arc(sx, y - 24, 4.5, 0, Math.PI * 2); ctx.stroke();
+  // Role Uniforms & Headgear
+  if (gear === 'army') {
+    ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.arc(sx, y - 25, 5.2, Math.PI, 0); ctx.fill();
+  } else if (gear === 'police') {
+    ctx.fillStyle = '#2563eb'; ctx.fillRect(sx - 5, y - 30, 10, 3);
+  } else if (gear === 'miner') {
+    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(sx, y - 25, 5, Math.PI, 0); ctx.fill();
+  } else if (gear === 'terror') {
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(sx - 5, y - 26, 10, 2.5);
+  }
+  ctx.beginPath(); ctx.moveTo(sx, y - 19); ctx.lineTo(sx, y - 9); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(sx, y - 9); ctx.lineTo(sx - swing, y); ctx.moveTo(sx, y - 9); ctx.lineTo(sx + swing, y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(sx, y - 17); ctx.lineTo(sx + (hasGun ? 8 : swing), y - 13); ctx.stroke();
+  if (hasGun) { ctx.strokeStyle = '#cbd5e1'; ctx.beginPath(); ctx.moveTo(sx + 4, y - 14); ctx.lineTo(sx + 14, y - 14); ctx.stroke(); }
+}
+
+function update() {
+  timeMinutes = (timeMinutes + 0.15 * timeSpeed) % 1440;
+  const hour = Math.floor(timeMinutes / 60), min = Math.floor(timeMinutes % 60);
+  const isNight = hour >= 21 || hour < 6, isWork = hour >= 8 && hour < 17, isEvening = hour >= 17 && hour < 21;
+
+  // Dynamic Day / Sunset / Night Sky Gradient
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height - 60);
+  if (isNight) {
+    skyGrad.addColorStop(0, '#03050a'); skyGrad.addColorStop(1, '#0f172a');
+  } else if (isEvening || hour < 8) {
+    skyGrad.addColorStop(0, '#1e1b4b'); skyGrad.addColorStop(0.6, '#7c2d12'); skyGrad.addColorStop(1, '#ea580c');
+  } else {
+    skyGrad.addColorStop(0, '#0284c7'); skyGrad.addColorStop(1, '#38bdf8');
+  }
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Twinkling Stars at Night
+  if (isNight) {
+    for (let st = 0; st < 45; st++) {
+      const sx = (st * 197 + 40) % canvas.width;
+      const sy = (st * 89 + 35) % (canvas.height * 0.52);
+      const blink = 0.4 + 0.6 * Math.abs(Math.sin(Date.now() * 0.002 + st));
+      ctx.fillStyle = `rgba(255, 255, 255, ${blink})`;
+      ctx.fillRect(sx, sy, (st % 3 === 0 ? 2.5 : 1.5), (st % 3 === 0 ? 2.5 : 1.5));
+    }
+  }
+
+  // Sun (Day/Sunset) or Glowing Crescent Moon (Night)
+  const celX = canvas.width * 0.82, celY = 92;
+  if (isNight) {
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath(); ctx.arc(celX, celY, 20, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#070b14';
+    ctx.beginPath(); ctx.arc(celX + 8, celY - 5, 17, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
+    ctx.beginPath(); ctx.arc(celX, celY, 34, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath(); ctx.arc(celX, celY, 22, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Drifting Fluffy Clouds (Bright White in Day, Sunset Orange in Evening, Dark Slate at Night)
+  ctx.fillStyle = isNight ? 'rgba(30, 41, 59, 0.55)' : (isEvening ? 'rgba(251, 146, 60, 0.45)' : 'rgba(255, 255, 255, 0.65)');
+  for (let cl = 0; cl < 6; cl++) {
+    const cx = ((cl * 310 + Date.now() * 0.015) % (canvas.width + 220)) - 110;
+    const cy = 75 + (cl % 3) * 28;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 20, 0, Math.PI * 2);
+    ctx.arc(cx + 18, cy - 6, 24, 0, Math.PI * 2);
+    ctx.arc(cx + 38, cy, 19, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let sat = 0; sat < satellites; sat++) {
+    const sx = ((Date.now() * 0.04 + sat * 260) % (canvas.width + 100)) - 50;
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(sx - 14, 48 + sat*14, 28, 4);
+    ctx.fillStyle = '#facc15'; ctx.fillRect(sx - 4, 45 + sat*14, 8, 10);
+    if (Math.random() < 0.02 * timeSpeed) treasury += 12;
+  }
+  if (Math.random() < 0.0003 * timeSpeed) {
+    const isGreenBoom = Math.random() < 0.5;
+    inventory.chips.basePrice = isGreenBoom ? 95 : 65;
+    inventory.oil.basePrice = isGreenBoom ? 30 : 85;
+    showNews(isGreenBoom ? '☀️ GLOBAL GREEN TECH BOOM: Microchip Prices Soared!' : '🛢️ GLOBAL OIL CRISIS: Crude Oil Prices Skyrocketed!', !isGreenBoom);
+  }
+
+  ctx.fillStyle = isNight ? '#111827' : '#1e293b';
+  for (let m = -1; m < 10; m++) {
+    const mx = m * 350 - (cameraX * 0.25) % 350;
+    ctx.beginPath(); ctx.moveTo(mx, canvas.height - 60); ctx.lineTo(mx + 175, canvas.height - 205); ctx.lineTo(mx + 350, canvas.height - 60); ctx.fill();
+  }
+
+  const groundY = canvas.height - 60;
+  ctx.fillStyle = activeTerritory === 'home' ? '#15803d' : '#7e22ce';
+  ctx.fillRect(0, groundY, canvas.width, 10);
+  ctx.fillStyle = '#1e293b'; ctx.fillRect(0, groundY + 10, canvas.width, 50);
+  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.setLineDash([24, 20]);
+  ctx.beginPath(); ctx.moveTo(-(cameraX % 44), groundY + 32); ctx.lineTo(canvas.width, groundY + 32); ctx.stroke(); ctx.setLineDash([]);
+
+  if (activeTerritory !== 'home') {
+    ctx.fillStyle = '#c084fc'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(`🚩 OCCUPIED TERRITORY: ${activeTerritory.toUpperCase()}`, 14, 88);
+  }
+
+  buildings.filter(b => (b.territory || 'home') === activeTerritory).forEach(b => {
+    const sx = b.x - cameraX;
+    if (sx + b.w < -50 || sx - b.w > canvas.width + 50) return;
+    ctx.fillStyle = b.color; ctx.fillRect(sx - b.w/2, groundY - b.h, b.w, b.h);
+    if (b.name.includes('Bank')) {
+      ctx.fillStyle = '#facc15'; ctx.font = 'bold 24px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('$', sx, groundY - b.h/2 + 8);
+    } else if (b.name.includes('Hospital')) {
+      ctx.fillStyle = '#fff'; ctx.fillRect(sx - 12, groundY - b.h/2 - 12, 24, 24);
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(sx - 3, groundY - b.h/2 - 9, 6, 18); ctx.fillRect(sx - 9, groundY - b.h/2 - 3, 18, 6);
+    } else if (b.type === 'mine') {
+      ctx.fillStyle = '#1c1917'; ctx.beginPath(); ctx.arc(sx, groundY, 22, Math.PI, 0); ctx.fill();
+      if (isWork) {
+        drawStickman(sx - 32, groundY, '#facc15', Date.now()*0.02, false, 'miner');
+        if (Math.random() < 0.025 * timeSpeed) treasury += 18;
+      }
+    }
+    if (b.type === 'industry' && b.product && isWork && Math.random() < (nationalBelief === 'rational' ? 0.022 : 0.015) * timeSpeed) inventory[b.product].qty += 1;
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(b.name, sx, groundY - b.h - 6);
+  });
+
+  citizens.forEach(c => {
+    const targetX = isWork ? c.workX : (isEvening ? c.parkX : c.homeX), dx = targetX - c.x;
+    if (Math.abs(dx) > 5) { c.x += Math.sign(dx) * c.speed * timeSpeed; c.phase += 0.16 * timeSpeed; drawStickman(c.x, groundY, c.color, c.phase); }
+    else if (isEvening) drawStickman(c.x, groundY, c.color, 0);
+    else if (isWork && Math.random() < 0.01 * timeSpeed) treasury += c.pay;
+  });
+
+  if (!isNight) cars.forEach(v => {
+    v.x += v.dir * v.spd * timeSpeed; if (v.x > borderX - 80) v.dir = -1; if (v.x < 150) v.dir = 1;
+    const sx = v.x - cameraX; if (sx < -60 || sx > canvas.width + 60) return;
+    ctx.fillStyle = v.c; ctx.fillRect(sx - v.w/2, groundY + 14, v.w, 14);
+    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(sx - v.w/3, groundY + 29, 4.5, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(sx + v.w/3, groundY + 29, 4.5, 0, Math.PI*2); ctx.fill();
+  });
+
+  borderGuards = Math.min(borderGuards, myTotalArmy); const visSol = Math.min(10, borderGuards);
+  for (let i = 0; i < visSol; i++) drawStickman(borderX - 35 - i * 18, groundY, '#38bdf8', Date.now() * 0.006, true, 'army');
+
+  // Random Terrorist Raid in City/Border
+  if (Math.random() < 0.0012 * timeSpeed && terrorists.length === 0) {
+    const foes = countries.filter(c => !c.conquered && !c.allied);
+    const sponsor = foes.length > 0 ? foes[Math.floor(Math.random() * foes.length)] : countries[0];
+    window.terrorSponsor = sponsor;
+    for (let t = 0; t < 4; t++) terrorists.push({ x: borderX + 110 + t*25, hp: 100 });
+    showNews(`🚨 INTEL: ${sponsor.name} sponsored a Terrorist Squad at your Border!`, true);
+    pushWorldNews(`🚨 BREAKING: Intelligence confirms ${sponsor.name} funded border terrorists!`);
+  }
+  const tBtn = document.getElementById('terrorFireBtn');
+  if (tBtn) tBtn.style.display = terrorists.length > 0 ? 'block' : 'none';
+  const tBar = document.getElementById('threatBar');
+  if (tBar) {
+    if (terrorists.length > 0) {
+      tBar.style.display = 'flex';
+      const inside = terrorists[0].x < borderX;
+      const spName = window.terrorSponsor ? window.terrorSponsor.name : 'Unknown';
+      document.getElementById('threatLocText').innerText = inside
+        ? `🚨 ${spName.toUpperCase()} TERRORISTS ${getLocationName(terrorists[0].x)}!`
+        : `⚠️ ${spName.toUpperCase()} sent ${terrorists.length} Terrorists!`;
+    } else {
+      tBar.style.display = 'none';
+      armyCommandos = [];
+    }
+  }
+  // Army Commandos hunting Terrorists inside the City
+  armyCommandos.forEach((cmd, idx) => {
+    if (terrorists.length > 0) {
+      const target = terrorists[0];
+      const dist = target.x - cmd.x;
+      if (Math.abs(dist) > 65) cmd.x += Math.sign(dist) * 2.4 * timeSpeed;
+      else {
+        target.hp -= 1.6 * timeSpeed;
+        const csx = cmd.x - cameraX;
+        ctx.fillStyle = '#fde047'; ctx.fillRect(csx + 12, groundY - 16, 10, 3);
+        if (target.hp <= 0) { terrorists.splice(0, 1); treasury += 200; showNews('🪖 Army Eliminated Infiltrator! +$200'); }
+      }
+      drawStickman(cmd.x, groundY, '#4ade80', Date.now()*0.01 + idx, true);
+    }
+  });
+  for (let b = terrorBullets.length - 1; b >= 0; b--) {
+    const tb = terrorBullets[b]; tb.x += tb.vx;
+    const sx = tb.x - cameraX;
+    ctx.fillStyle = '#fde047'; ctx.fillRect(sx, groundY - 16, 10, 3);
+    const hitT = terrorists.find(tr => Math.abs(tr.x - tb.x) < 22);
+    if (hitT) {
+      hitT.hp -= 45; terrorBullets.splice(b, 1);
+      if (hitT.hp <= 0) { terrorists.splice(terrorists.indexOf(hitT), 1); treasury += 200; showNews('🎯 Terrorist Eliminated! +$200'); }
+      continue;
+    }
+    if (tb.x > borderX + 600) terrorBullets.splice(b, 1);
+  }
+  for (let t = terrorists.length - 1; t >= 0; t--) {
+    const tr = terrorists[t]; tr.x -= 1.1 * timeSpeed;
+    drawStickman(tr.x, groundY, '#ef4444', Date.now()*0.012, true, 'terror');
+    const tsx = tr.x - cameraX;
+    if (tsx > -30 && tsx < canvas.width + 30) {
+      ctx.fillStyle = '#ef4444'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(satellites > 0 ? '🛰️ LOCKED: TERRORIST' : '⚠️ TERRORIST', tsx, groundY - 38);
+    if (satellites > 0 && tsx > -30 && tsx < canvas.width + 30) {
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(tsx, 50); ctx.lineTo(tsx, groundY - 38); ctx.stroke();
+    }
+      ctx.fillStyle = '#000'; ctx.fillRect(tsx - 12, groundY - 34, 24, 3);
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(tsx - 12, groundY - 34, 24 * Math.max(0, tr.hp/100), 3);
+    }
+    if (policeCount > 0 && Math.abs(tr.x - policeCar.x) < 75) {
+      tr.hp -= (0.8 + policeCount * 0.2) * timeSpeed;
+      const psx = policeCar.x - cameraX;
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(psx + 15, groundY - 14, 10, 3);
+      if (tr.hp <= 0) { terrorists.splice(t, 1); treasury += 200; showNews('🚓 Police Eliminated Terrorist! +$200'); continue; }
+    }
+    if (borderGuards > 0 && Math.abs(tr.x - (borderX - 40)) < 65) {
+      tr.x += 12;
+      tr.hp -= 0.8 * timeSpeed;
+      // Enemy muzzle flash & chance to kill your soldier!
+      const sx = tr.x - cameraX;
+      ctx.fillStyle = '#f97316'; ctx.fillRect(sx - 16, groundY - 16, 8, 3);
+      terrorKillTimer += timeSpeed;
+      if (terrorKillTimer > 140) {
+        terrorKillTimer = 0;
+        borderGuards = Math.max(0, borderGuards - 1); myTotalArmy = Math.max(0, myTotalArmy - 1);
+        showNews('💀 A Border Soldier was killed by Terrorists! Tap FIRE!', true);
+      }
+      if (tr.hp <= 0) { terrorists.splice(t, 1); treasury += 150; }
+    } else if (tr.x < borderX - 250) {
+      if (Math.random() < 0.03) treasury = Math.max(0, treasury - 5);
+    }
+  }
+  // Random Enemy Nation Counter-Attack!
+  if (!activeWar && nukes === 0 && Math.random() < 0.00025 * timeSpeed) {
+    const attacker = countries.find(c => !c.conquered && c.army < myTotalArmy * 15);
+    if (attacker) {
+      showNews(`🚨 WAR ALERT: ${attacker.name} is invading your border!`, true);
+      prepTarget = attacker;
+      openAttackPrep(attacker.id);
+    }
+  }
+  // Police Car with Flashing Red/Blue Siren
+  if (policeCount > 0) {
+    const targetP = criminals.length > 0 ? criminals[0].x : null;
+    if (targetP !== null) {
+      policeCar.dir = Math.sign(targetP - policeCar.x) || 1;
+      if (Math.abs(targetP - policeCar.x) > 45) policeCar.x += policeCar.dir * 3.8 * timeSpeed;
+    } else {
+      policeCar.x += policeCar.dir * 2.2 * timeSpeed;
+      if (policeCar.x > 3300) policeCar.dir = -1; if (policeCar.x < 1400) policeCar.dir = 1;
+    }
+    const px = policeCar.x - cameraX;
+    if (px > -60 && px < canvas.width + 60) {
+      ctx.fillStyle = '#1e3a8a'; ctx.fillRect(px - 22, groundY + 13, 44, 14);
+      ctx.fillStyle = Math.floor(Date.now()/150)%2===0 ? '#ef4444' : '#38bdf8';
+      ctx.fillRect(px - 6, groundY + 9, 12, 4); // Flashing Siren!
+      ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(px - 13, groundY + 28, 4.5, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(px + 13, groundY + 28, 4.5, 0, Math.PI*2); ctx.fill();
+    }
+    // Draw Patrol Police Officers near Police Car / Station
+    const visCop = Math.min(4, policeCount);
+    for (let c = 0; c < visCop; c++) {
+      drawStickman(policeCar.x - 15 - c*14, groundY, '#60a5fa', Date.now()*0.008 + c, true, 'police');
+    }
+  }
+
+  // Random City Criminals (Bank / Market Robbery)
+  if (Math.random() < 0.0014 * timeSpeed && criminals.length === 0) {
+    const robX = Math.random() < 0.5 ? 2350 : 2850; // Bank or Market
+    for (let k = 0; k < 2; k++) criminals.push({ x: robX + k*25, hp: 90, dir: 1 });
+    showNews('🚨 CRIME ALERT: Armed Criminals robbing Central Bank!', true);
+  }
+  for (let i = criminals.length - 1; i >= 0; i--) {
+    const cr = criminals[i];
+    cr.x += Math.sin(Date.now()*0.004 + i) * 0.8 * timeSpeed;
+    drawStickman(cr.x, groundY, '#c084fc', Date.now()*0.015, true); // Purple/Black Gangster
+    if (policeCount > 0 && Math.abs(cr.x - policeCar.x) < 75) {
+      // Police Encounter Gunfight!
+      cr.hp -= (0.9 + policeCount * 0.25) * timeSpeed;
+      const sx = cr.x - cameraX;
+      ctx.fillStyle = '#fde047'; ctx.fillRect(sx - 12, groundY - 16, 10, 3);
+      if (Math.random() < 0.004 * timeSpeed) {
+        policeCount = Math.max(0, policeCount - 1);
+        showNews('👮 A Police Officer was injured in Criminal Encounter!', true);
+      }
+      if (cr.hp <= 0) {
+        criminals.splice(i, 1); treasury += 180;
+        showNews('🚓 Criminal Arrested / Neutralized by Police! +$180 Reward');
+      }
+    } else if (Math.random() < 0.025 * timeSpeed) {
+      treasury = Math.max(0, treasury - 8); // Criminals stealing cash if no police!
+    }
+  }
+
+  // Annexed Country Rebel Leaders Uprising + Police Arrest to Jail
+  if (Math.random() < (nationalBelief === 'spiritual' ? 0.0005 : 0.0012) * timeSpeed && rebels.length === 0) {
+    const annexedList = countries.filter(c => c.conquered);
+    if (annexedList.length > 0) {
+      const rCountry = annexedList[Math.floor(Math.random() * annexedList.length)];
+      rebels.push({ territory: rCountry.name, x: 1750, hp: 100 });
+      showNews(`🔥 REBELLION: Rebel Leader protesting in ${rCountry.name}! Send Police to Jail him!`, true);
+    }
+  }
+  for (let r = rebels.length - 1; r >= 0; r--) {
+    const rb = rebels[r];
+    if (rb.territory === activeTerritory) {
+      drawStickman(rb.x, groundY, '#f97316', Date.now()*0.015, true);
+      const rsx = rb.x - cameraX;
+      ctx.fillStyle = '#f97316'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('✊ REBEL LEADER', rsx, groundY - 36);
+      if (policeCount > 0 && Math.abs(rb.x - policeCar.x) < 85) {
+        rb.hp -= 1.5 * timeSpeed;
+        if (rb.hp <= 0) {
+          rebels.splice(r, 1); jailedCount++;
+          showNews(`⛓️ Rebel Leader arrested & locked in ${activeTerritory} Jail! (Jailed: ${jailedCount})`);
+        }
+      }
+    }
+  }
+  // Periodic National Election & School Growth
+  electionTimer += timeSpeed;
+  if (electionTimer > 3600) {
+    electionTimer = 0;
+    const wonElection = approvalRating >= 50;
+    approvalRating = wonElection ? Math.min(98, approvalRating + 5) : 60;
+    showNews(wonElection ? `🗳️ ELECTION WON! Citizens re-elected you (${approvalRating}% Approval)! +$1000` : `🗳️ Close Election! Approval reset to 60%`);
+    if (wonElection) treasury += 1000;
+  }
+  // Natural Disaster & Helicopter Rescue Simulation
+  if (!activeDisaster && Math.random() < 0.00035 * timeSpeed) triggerDisaster();
+  const dBar = document.getElementById('disasterBar');
+  if (activeDisaster) {
+    dBar.style.display = 'flex';
+    document.getElementById('disasterText').innerText = `${activeDisaster.type === 'FLOOD' ? '🌊 FLASH FLOOD' : '🌋 EARTHQUAKE'} (${activeDisaster.victims.filter(v=>!v.rescued).length} Trapped)!`;
+    const dsx = activeDisaster.x - cameraX;
+    if (activeDisaster.type === 'FLOOD') {
+      ctx.fillStyle = 'rgba(2, 132, 199, 0.55)';
+      ctx.fillRect(dsx - 160, groundY - 14, 320, 24);
+    } else if (Math.random() < 0.35) {
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.12)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    activeDisaster.victims.forEach(v => {
+      if (v.rescued) return;
+      drawStickman(v.x, groundY - (activeDisaster.type==='FLOOD'?6:0), '#fde047', Date.now()*0.02);
+      const vsx = v.x - cameraX;
+      if (vsx > -20 && vsx < canvas.width + 20) {
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('🆘 HELP!', vsx, groundY - 36);
+      }
+    });
+    if (rescueChopper) {
+      const nextV = activeDisaster.victims.find(v => !v.rescued);
+      if (!nextV) {
+        rescueChopper = null; activeDisaster = null; treasury += 500;
+        showNews('🚁 ALL CITIZENS RESCUED! Hero Bonus +$500!');
+      } else {
+        rescueChopper.targetX = nextV.x;
+        const dx = rescueChopper.targetX - rescueChopper.x;
+        if (Math.abs(dx) > 6) {
+          rescueChopper.x += Math.sign(dx) * 3.8 * timeSpeed;
+        } else {
+          rescueChopper.ropeLen += 2.5 * timeSpeed;
+          if (rescueChopper.ropeLen >= groundY - rescueChopper.y - 15) {
+            nextV.rescued = true; rescueChopper.ropeLen = 0; treasury += 150;
+          }
+        }
+        const csx = rescueChopper.x - cameraX;
+        if (csx > -60 && csx < canvas.width + 60) {
+          // Helicopter Body & Spinning Rotor
+          ctx.fillStyle = '#22c55e'; ctx.fillRect(csx - 22, rescueChopper.y - 8, 44, 14);
+          ctx.fillRect(csx - 36, rescueChopper.y - 4, 16, 5);
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+          const blade = Math.sin(Date.now()*0.05) * 32;
+          ctx.beginPath(); ctx.moveTo(csx - blade, rescueChopper.y - 12); ctx.lineTo(csx + blade, rescueChopper.y - 12); ctx.stroke();
+          if (rescueChopper.ropeLen > 0) {
+            ctx.strokeStyle = '#facc15';
+            ctx.beginPath(); ctx.moveTo(csx, rescueChopper.y + 6); ctx.lineTo(csx, rescueChopper.y + 6 + rescueChopper.ropeLen); ctx.stroke();
+          }
+        }
+      }
+    }
+  } else {
+    dBar.style.display = 'none';
+  }
+  if (moonBase && Math.random() < 0.03 * timeSpeed) treasury += 25;
+  if (marsColony && Math.random() < 0.03 * timeSpeed) treasury += 60;
+  if (!activeScam && Math.random() < 0.00025 * timeSpeed) {
+    activeScam = { amount: Math.floor(400 + Math.random() * 800) };
+    treasury = Math.max(0, treasury - activeScam.amount);
+    document.getElementById('scamText').innerText = `⚖️ SCAM ALERT: Corrupt Officer stole $${activeScam.amount}!`;
+    document.getElementById('scamBar').style.display = 'flex';
+  }
+  // Citizens Automatically Build New Houses as Population Grows!
+  const currentHouses = buildings.filter(b => (b.territory || 'home') === activeTerritory && b.type === 'home').length;
+  const neededHouses = Math.floor(totalPopulation / 250);
+  if (neededHouses > currentHouses && currentHouses < 18) {
+    const newX = 1350 + currentHouses * 135;
+    buildings.push({ territory: activeTerritory, name: 'Citizen Home #' + (currentHouses + 1), x: newX, w: 75, h: 55, color: '#3b82f6', type: 'home' });
+    showNews(`🏘️ Population grew! Citizens built a new House at ${Math.floor(newX)}px!`);
+  }
+  // Police Siren Audio when chasing Criminals or Terrorists
+  if ((criminals.length > 0 || terrorists.length > 0) && Math.floor(Date.now() / 400) % 2 === 0 && Math.random() < 0.06) {
+    // muted siren
+  }
+  // Avatar Timeline Aging (Ages 1 year every ~25 in-game days)
+  if (!playerAv.dead) {
+    playerAv.ageTicks += 0.15 * timeSpeed;
+    if (playerAv.ageTicks >= 1440 * 12) {
+      playerAv.ageTicks = 0;
+      playerAv.age++;
+      if (playerAv.age >= 85 && Math.random() < 0.35) killAvatar('Old Age (Natural Causes)');
+    }
+  }
+
+  if (avatarMode && !playerAv.dead) {
+    if (avInput.left)  { playerAv.x = Math.max(80, playerAv.x - 3.6); playerAv.dir = -1; }
+    if (avInput.right) { playerAv.x = Math.min(WORLD_WIDTH - 80, playerAv.x + 3.6); playerAv.dir = 1; }
+    // Gravity & Jump
+    playerAv.y += playerAv.vy;
+    if (playerAv.y < 0) playerAv.vy += 0.45;
+    else { playerAv.y = 0; playerAv.vy = 0; }
+    // Camera smoothly follows your Avatar!
+    cameraX = Math.max(0, Math.min(WORLD_WIDTH - canvas.width, playerAv.x - canvas.width / 2));
+
+    // Car Hitbox Danger! If hit by a fast car on the road while not jumping -> take heavy damage!
+    if (!isNight && playerAv.y > -12) {
+      cars.forEach(v => {
+        if (Math.abs(v.x - playerAv.x) < (v.w / 2 + 8)) {
+          playerAv.hp -= 1.8;
+          playerAv.x += v.dir * 12;
+          if (playerAv.hp <= 0) killAvatar('Hit by a Speeding Vehicle on Highway');
+        }
+      });
+    }
+
+    // Enemy Gunfire Danger (Terrorists & Criminals shoot back at your Avatar!)
+    terrorists.forEach(tr => {
+      if (Math.abs(tr.x - playerAv.x) < 120) {
+        playerAv.hp -= 0.45 * timeSpeed;
+        if (playerAv.hp <= 0) killAvatar('Shot by Border Terrorists');
+      }
+    });
+    criminals.forEach(cr => {
+      if (Math.abs(cr.x - playerAv.x) < 110) {
+        playerAv.hp -= 0.35 * timeSpeed;
+        if (playerAv.hp <= 0) killAvatar('Killed in Bank Robbery Shootout');
+      }
+    });
+
+    // Avatar Bullets hitting Terrorists, Criminals or Rebels
+    for (let b = avBullets.length - 1; b >= 0; b--) {
+      const ab = avBullets[b]; ab.x += ab.vx;
+      const sx = ab.x - cameraX;
+      ctx.fillStyle = '#fde047'; ctx.fillRect(sx, groundY - 16 + ab.y, 12, 3.5);
+      const hitT = terrorists.find(tr => Math.abs(tr.x - ab.x) < 22);
+      const hitC = criminals.find(cr => Math.abs(cr.x - ab.x) < 22);
+      if (hitT) {
+        hitT.hp -= 45; avBullets.splice(b, 1);
+        if (hitT.hp <= 0) { terrorists.splice(terrorists.indexOf(hitT), 1); treasury += 250; showNews('🎯 You eliminated a Terrorist! +$250'); }
+        continue;
+      }
+      if (hitC) {
+        hitC.hp -= 45; avBullets.splice(b, 1);
+        if (hitC.hp <= 0) { criminals.splice(criminals.indexOf(hitC), 1); treasury += 200; showNews('🔫 You neutralized a Bank Robber! +$200'); }
+        continue;
+      }
+      if (Math.abs(ab.x - playerAv.x) > 500) avBullets.splice(b, 1);
+    }
+
+    // Draw Your Avatar (Gold Crown / Suit; Hair turns Silver after Age 60!)
+    const avY = groundY + playerAv.y;
+    drawStickman(playerAv.x, avY, playerAv.age >= 60 ? '#e2e8f0' : '#facc15', (avInput.left || avInput.right) ? Date.now()*0.018 : 0, true, 'army');
+    const asx = playerAv.x - cameraX;
+    ctx.fillStyle = '#facc15'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(`👑 ${playerAv.name} (${Math.floor(playerAv.age)}y)`, asx, avY - 38);
+    if (activeChat && activeChat.timer > 0) {
+      activeChat.timer--;
+      drawSpeechBubble(ctx, asx - 45, avY - 52, activeChat.you, '#38bdf8');
+      drawSpeechBubble(ctx, asx + 75, avY - 94, activeChat.them, '#4ade80');
+    }
+
+    document.getElementById('avNameAge').innerText = `👑 ${playerAv.name} (Age: ${Math.floor(playerAv.age)})`;
+    document.getElementById('avHpText').innerText = `❤️ HP: ${Math.max(0, Math.ceil(playerAv.hp))}/100`;
+  }
+  const ampm = hour >= 12 ? 'PM' : 'AM', h12 = hour % 12 || 12;
+  document.getElementById('clock').innerText = `${String(h12).padStart(2,'0')}:${String(min).padStart(2,'0')} ${ampm}`;
+  document.getElementById('cash').innerText = `$${Math.floor(treasury)}`;
+  document.getElementById('popStat').innerText = `Pop: ${totalPopulation} | Army: ${myTotalArmy}/${getMaxArmy()}`; const gb = document.getElementById('guardBtn'); if(gb) gb.innerText = `🛡️ Guard: ${borderGuards}/${myTotalArmy}`;
+  document.getElementById('milStat').innerText = `Tanks:${myTanks} Jets:${myJets}`;
+  document.getElementById('landStat').innerText = `${(WORLD_WIDTH/1000).toFixed(0)}K px`;
+  requestAnimationFrame(update);
+}
+
+function saveGame() {
+  const data = {
+    nation: document.getElementById('nationName').innerText,
+    treasury, totalPopulation, myTotalArmy, borderGuards, policeCount, myTanks, myJets, myAirDef, WORLD_WIDTH,
+    conquered: countries.filter(c => c.conquered).map(c => c.name)
+  };
+  localStorage.setItem('stickEmpireSave', JSON.stringify(data));
+}
+function loadGame() {
+  try {
+    const raw = localStorage.getItem('stickEmpireSave');
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (d.nation) { document.getElementById('nationName').innerText = d.nation; document.getElementById('territorySwitch').options[0].text = '🏠 Home: ' + d.nation; }
+    treasury = d.treasury ?? treasury; totalPopulation = d.totalPopulation ?? totalPopulation;
+    myTotalArmy = d.myTotalArmy ?? myTotalArmy; policeCount = d.policeCount ?? 3; borderGuards = Math.min(myTotalArmy, d.borderGuards ?? Math.floor(myTotalArmy/2)); myTanks = d.myTanks ?? myTanks;
+    myJets = d.myJets ?? myJets; myAirDef = d.myAirDef ?? myAirDef; WORLD_WIDTH = d.WORLD_WIDTH ?? WORLD_WIDTH;
+    (d.conquered || []).forEach(cname => {
+      const c = countries.find(x => x.name === cname);
+      if (c) { c.conquered = true; const opt = document.createElement('option'); opt.value = c.name; opt.text = '🚩 Annexed: ' + c.name; document.getElementById('territorySwitch').appendChild(opt); }
+    });
+  } catch(e) {}
+}
+loadGame(); if (treasury < 500) treasury = 5000; if (myTotalArmy < 5) myTotalArmy = 10;
+setInterval(saveGame, 5000);
+update();
+
+</script>
+</body>
+</html>

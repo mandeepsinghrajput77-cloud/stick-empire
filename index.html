@@ -66,8 +66,215 @@
   
   @media (orientation: portrait) { #rotateHint { display: flex !important; } }
 </style>
+<style>
+  #avatarStatsBar, #avHudBar, .avatar-status-bar { display: none !important; }
+</style>
 </head>
 <body>
+<script>
+window.onerror = function(msg, src, line) {
+  let d = document.getElementById('errBox');
+  if (!d) {
+    d = document.createElement('div');
+    d.id = 'errBox';
+    d.style = 'position:fixed;top:90px;left:10px;right:10px;z-index:9999;background:#7f1d1d;color:#fef08a;padding:10px;border-radius:8px;font-size:12px;font-family:monospace;';
+    document.body.appendChild(d);
+  }
+  d.innerText = 'JS ERROR (Line ' + line + '): ' + msg;
+};
+
+setInterval(() => {
+  document.querySelectorAll('div, span').forEach(el => {
+    if (el.children.length === 0 && el.innerText && el.innerText.includes('(Age:') && el.innerText.includes('HP:')) {
+      if (el.parentElement && el.parentElement !== document.body) el.parentElement.style.display = 'none';
+      el.style.display = 'none';
+    }
+  });
+}, 200);
+
+
+function exitVehicleFromCabin() {
+  document.getElementById('vehicleCabinScreen').style.display = 'none';
+  if (typeof toggleVehicleHijack === 'function' && window.gtaState && window.gtaState.drivingVehicle) {
+    toggleVehicleHijack();
+  }
+}
+
+(function initCabinJoystick() {
+  const zone = document.getElementById('cabJoyZone');
+  const knob = document.getElementById('cabJoyKnob');
+  if (!zone || !knob) return;
+  let drag = false;
+  const upd = (cx, cy) => {
+    const r = zone.getBoundingClientRect();
+    let dx = cx - (r.left + r.width/2);
+    let dy = cy - (r.top + r.height/2);
+    const d = Math.hypot(dx, dy);
+    if (d > 26) { dx = (dx/d)*26; dy = (dy/d)*26; }
+    knob.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+    if (typeof avInput !== 'undefined') {
+      avInput.left = dx < -6;
+      avInput.right = dx > 6;
+    }
+  };
+  const rst = () => {
+    drag = false;
+    knob.style.transform = 'translate(0,0)';
+    if (typeof avInput !== 'undefined') { avInput.left = false; avInput.right = false; }
+  };
+  zone.addEventListener('pointerdown', e => { drag = true; zone.setPointerCapture(e.pointerId); upd(e.clientX, e.clientY); });
+  zone.addEventListener('pointermove', e => { if (drag) upd(e.clientX, e.clientY); });
+  zone.addEventListener('pointerup', rst);
+  zone.addEventListener('pointercancel', rst);
+})();
+
+// Permanently remove the redundant bottom "Age: ... HP: ..." DOM bar
+setInterval(() => {
+  document.querySelectorAll('div').forEach(el => {
+    const txt = el.textContent || '';
+    if (txt.includes('(Age:') && txt.includes('HP:') && el.offsetHeight < 65 && el.id !== 'hud') {
+      el.style.display = 'none';
+    }
+  });
+}, 150);
+
+
+window.cabSteer = 0;
+(function setupDirectCabStick() {
+  function bindStick() {
+    const zone = document.getElementById('cabJoyZone');
+    const knob = document.getElementById('cabJoyKnob');
+    if (!zone || !knob) return;
+    let active = false;
+    const moveKnob = (clientX, clientY) => {
+      const r = zone.getBoundingClientRect();
+      let dx = clientX - (r.left + r.width / 2);
+      let dy = clientY - (r.top + r.height / 2);
+      const dist = Math.hypot(dx, dy);
+      if (dist > 28) { dx = (dx / dist) * 28; dy = (dy / dist) * 28; }
+      knob.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+      window.cabSteer = dx < -6 ? -1 : (dx > 6 ? 1 : 0);
+    };
+    const stopKnob = () => {
+      active = false;
+      knob.style.transform = 'translate(0px, 0px)';
+      window.cabSteer = 0;
+    };
+    zone.ontouchstart = e => { e.preventDefault(); active = true; moveKnob(e.touches[0].clientX, e.touches[0].clientY); };
+    zone.ontouchmove  = e => { e.preventDefault(); if (active) moveKnob(e.touches[0].clientX, e.touches[0].clientY); };
+    zone.ontouchend   = stopKnob;
+    zone.onpointerdown = e => { active = true; moveKnob(e.clientX, e.clientY); };
+    zone.onpointermove = e => { if (active) moveKnob(e.clientX, e.clientY); };
+    zone.onpointerup   = stopKnob;
+  }
+  setInterval(bindStick, 500);
+})();
+
+</script>
+
+<div id="vehicleCabinScreen" style="display:none; position:fixed; inset:0; z-index:84; background:#090d16; flex-direction:column;">
+  <canvas id="cabinCanvas" style="width:100%; height:100%; display:block;"></canvas>
+  <div style="position:fixed; top:12px; left:12px; right:12px; display:flex; justify-content:space-between; align-items:center; pointer-events:none;">
+    <div id="cabinTitle" style="background:rgba(15,23,42,0.9); border:1.5px solid #38bdf8; color:#facc15; padding:6px 14px; border-radius:10px; font-weight:bold; font-size:13px;">🚘 DRIVING INSIDE CABIN</div>
+    <button onclick="exitVehicleFromCabin()" style="pointer-events:auto; background:#ef4444; color:#fff; border:2px solid #fca5a5; padding:7px 14px; border-radius:10px; font-weight:bold; font-size:13px;">🚪 Exit Vehicle</button>
+  </div>
+  <div style="position:fixed; bottom:18px; left:18px; right:18px; display:flex; justify-content:space-between; align-items:flex-end; pointer-events:none;">
+    <div id="cabJoyZone" style="width:94px; height:94px; border-radius:50%; background:rgba(15,23,42,0.65); border:2px solid #38bdf8; position:relative; touch-action:none; pointer-events:auto;">
+      <div id="cabJoyKnob" style="width:38px; height:38px; border-radius:50%; background:#38bdf8; position:absolute; top:26px; left:26px;"></div>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center; pointer-events:auto;">
+      <button onclick="document.getElementById('vehicleCabinScreen').style.display='none'" style="padding:12px 16px; font-size:13px; font-weight:bold; border-radius:50px; background:#0284c7; color:#fff; border:2px solid #7dd3fc;">👁️ Outside Cam</button>
+      <button onpointerdown="shootAvatarGun()" style="padding:16px 22px; font-size:16px; font-weight:bold; border-radius:50px; background:#dc2626; color:#fff; border:2px solid #fde047;">🔫 DRIVE-BY SHOOT</button>
+    </div>
+  </div>
+</div>
+
+
+<div id="interiorScreen" style="display:none; position:fixed; inset:0; z-index:85; background:#090d16; flex-direction:column;">
+  <canvas id="interiorCanvas" style="width:100%; height:100%; display:block;"></canvas>
+  <div style="position:fixed; top:12px; left:12px; right:12px; display:flex; justify-content:space-between; align-items:center; pointer-events:none;">
+    <div id="intTitle" style="background:rgba(15,23,42,0.9); border:1.5px solid #38bdf8; color:#facc15; padding:6px 14px; border-radius:10px; font-weight:bold; font-size:14px;">🏦 INSIDE BUILDING</div>
+    <div id="intAlert" style="display:none; background:rgba(220,38,38,0.92); color:#fff; padding:6px 14px; border-radius:10px; font-weight:bold; font-size:13px; animation: pulse 0.8s infinite;">📞 WITNESS CALLING POLICE!</div>
+    <button id="intExitBtn" onclick="tryExitBuildingInterior()" style="pointer-events:auto; background:#ef4444; color:#fff; border:2px solid #fca5a5; padding:7px 14px; border-radius:10px; font-weight:bold; font-size:13px;">🚪 Exit Door</button>
+  </div>
+  <div style="position:fixed; bottom:18px; left:18px; right:18px; display:flex; justify-content:space-between; align-items:flex-end; pointer-events:none;">
+    <div id="intJoyZone" style="width:94px; height:94px; border-radius:50%; background:rgba(15,23,42,0.65); border:2px solid #38bdf8; position:relative; touch-action:none; pointer-events:auto;">
+      <div id="intJoyKnob" style="width:38px; height:38px; border-radius:50%; background:#38bdf8; position:absolute; top:26px; left:26px;"></div>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center; pointer-events:auto;">
+      <button id="intBoardTrainBtn" onpointerdown="boardTrainFromStation()" style="display:none; padding:14px 16px; font-size:14px; font-weight:bold; border-radius:50px; background:#0284c7; color:#fff; border:2px solid #7dd3fc; box-shadow:0 0 12px rgba(56,189,248,0.6);">🚆 Board Train</button>
+      <button onpointerdown="interiorDemandMoney()" style="padding:14px 16px; font-size:14px; font-weight:bold; border-radius:50px; background:#16a34a; color:#fff; border:2px solid #86efac;">💰 Demand Money</button>
+      <button onpointerdown="interiorShootGun()" style="padding:16px 22px; font-size:16px; font-weight:bold; border-radius:50px; background:#dc2626; color:#fff; border:2px solid #fde047;">🔫 SHOOT</button>
+    </div>
+  </div>
+</div>
+
+<div id="surrenderBanner" style="display:none; position:fixed; top:50px; left:50%; transform:translateX(-50%); z-index:92; background:rgba(15,23,42,0.88); border:1.5px solid #ef4444; border-radius:10px; padding:6px 12px; align-items:center; gap:8px; box-shadow:0 0 15px rgba(239,68,68,0.45);">
+  <span style="color:#fca5a5; font-weight:bold; font-size:11px;">🚨 POLICE ALERT! Fight, Escape or:</span>
+  <button onclick="bribePolice()" style="background:#22c55e; color:#fff; border:none; padding:5px 9px; border-radius:6px; font-weight:bold; font-size:11px;">💸 Bribe ($300)</button>
+  <button onclick="surrenderToPolice()" style="background:#facc15; color:#0f172a; border:none; padding:5px 9px; border-radius:6px; font-weight:bold; font-size:11px;">🙌 Surrender</button>
+</div>
+
+
+<style>
+  /* Clean Action Mode when Avatar is ON */
+  body.avatar-active #hud,
+  body.avatar-active #bottomNav,
+  body.avatar-active .bottom-nav,
+  body.avatar-active #newsTicker,
+  body.avatar-active #disasterBar,
+  body.avatar-active #threatBar,
+  body.avatar-active #terrorFireBtn {
+    display: none !important;
+  }
+  body.avatar-active.hud-expanded #hud {
+    display: flex !important;
+    padding-left: 88px !important;
+  }
+  #avMenuToggle {
+    display: none;
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 95;
+    background: rgba(15, 23, 42, 0.92);
+    color: #38bdf8;
+    border: 1.5px solid #38bdf8;
+    border-radius: 8px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: bold;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
+  }
+  body.avatar-active #avMenuToggle {
+    display: block;
+  }
+  #avJoystickZone {
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.55);
+    border: 2px solid rgba(56, 189, 248, 0.65);
+    position: relative;
+    touch-action: none;
+    pointer-events: auto;
+    box-shadow: 0 0 15px rgba(2, 132, 199, 0.35);
+  }
+  #avJoystickKnob {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #38bdf8, #0284c7);
+    border: 2px solid #e0f2fe;
+    position: absolute;
+    top: 26px;
+    left: 26px;
+    box-shadow: 0 0 10px #38bdf8;
+    pointer-events: none;
+  }
+</style>
+<button id="avMenuToggle" onclick="document.body.classList.toggle('hud-expanded')">☰ Menu</button>
+
 <div id="rotateHint">
   <h2 style="color:#38bdf8; margin-bottom:10px;">Phone ko Landscape Karo</h2>
   <button onclick="goLandscape()" style="padding:12px 20px; font-size:14px;">Fullscreen Landscape</button>
@@ -299,16 +506,26 @@
   <span id="avNameAge" style="color:#facc15;">👑 Leader Vikram (Age: 25)</span>
   <span id="avHpText" style="color:#4ade80;">❤️ HP: 100/100</span>
 </div>
-<div id="avatarPad" style="display:none; position:fixed; bottom:46px; left:12px; right:12px; justify-content:space-between; pointer-events:none; z-index:47;">
-  <div style="display:flex; gap:10px; pointer-events:auto;">
-    <button onpointerdown="avInput.left=true" onpointerup="avInput.left=false" onpointerleave="avInput.left=false" style="padding:12px 18px; font-size:16px; background:rgba(30,41,59,0.9);">◀️</button>
-    <button onpointerdown="avInput.right=true" onpointerup="avInput.right=false" onpointerleave="avInput.right=false" style="padding:12px 18px; font-size:16px; background:rgba(30,41,59,0.9);">▶️</button>
-    <button onpointerdown="jumpAvatar()" style="padding:12px 15px; font-size:13px; border-color:#4ade80; background:rgba(30,41,59,0.9);">⬆️ Jump</button>
+<div id="avatarPad" style="display:none; position:fixed; bottom:16px; left:16px; right:16px; justify-content:space-between; align-items:flex-end; pointer-events:none; z-index:47;">
+  <div style="display:flex; flex-direction:column; align-items:center; gap:8px; pointer-events:auto;">
+    <div id="wantedHud" style="display:none; background:rgba(15,23,42,0.88); border:1.5px solid #ef4444; border-radius:20px; padding:3px 12px; color:#facc15; font-size:13px; font-weight:bold; box-shadow:0 0 10px rgba(239,68,68,0.5);">⭐ WANTED</div>
+    <div id="avJoystickZone">
+      <div id="avJoystickKnob"></div>
+    </div>
   </div>
-  <div style="pointer-events:auto;">
-    <div style="display:flex; gap:8px;"><button onpointerdown="talkToNearby()" style="padding:12px 15px; font-size:13px; background:#0284c7; border:2px solid #38bdf8;">💬 Talk</button><button onpointerdown="shootAvatarGun()" style="padding:12px 18px; font-size:14px; background:#dc2626; border:2px solid #fde047;">🔫 SHOOT</button></div>
+  <div style="display:flex; flex-direction:column; gap:8px; align-items:flex-end; pointer-events:auto;">
+    <div style="display:flex; gap:8px;">
+      <button id="cabinViewBtn" onpointerdown="openVehicleCabin()" style="display:none; padding:10px 14px; font-size:13px; font-weight:bold; border-radius:50px; background:rgba(147,51,234,0.95); color:#fff; border:2px solid #e9d5ff;">🚘 Cabin View</button>
+      <button id="hijackBtn" onpointerdown="toggleVehicleHijack()" style="display:none; padding:10px 14px; font-size:13px; font-weight:bold; border-radius:50px; background:rgba(234,179,8,0.95); color:#0f172a; border:2px solid #fef08a; box-shadow:0 0 12px rgba(250,204,21,0.7);">🚗 Hijack</button>
+      <button onpointerdown="enterBuildingOrRob()" style="padding:10px 14px; font-size:13px; font-weight:bold; border-radius:50px; background:rgba(22,163,74,0.92); color:#fff; border:2px solid #86efac;">🚪 Enter / Rob</button>
+      <button onpointerdown="talkToNearby()" style="padding:10px 14px; font-size:13px; font-weight:bold; border-radius:50px; background:rgba(2,132,199,0.9); color:#fff; border:2px solid #7dd3fc;">💬 Talk</button>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <button onpointerdown="if(typeof jumpAvatar==='function') jumpAvatar()" style="padding:14px 16px; font-size:14px; font-weight:bold; border-radius:50px; background:rgba(30,41,59,0.92); color:#38bdf8; border:2px solid #38bdf8;">⬆️ Jump</button>
+      <button onpointerdown="shootAvatarGun()" style="padding:16px 24px; font-size:16px; font-weight:bold; border-radius:50px; background:rgba(220,38,38,0.94); color:#fff; border:2px solid #fde047; box-shadow:0 0 16px rgba(239,68,68,0.7);">🔫 SHOOT</button>
+    </div>
   </div>
-</div>
+</div>>>
 
 <div id="deathModal" class="modal" style="z-index:95; border-color:#ef4444; max-width:380px;">
   <div style="border-bottom:1px solid #ef4444; padding-bottom:6px; color:#ef4444; font-weight:bold; font-size:13px;">⚰️ YOUR AVATAR DIED!</div>
@@ -809,10 +1026,69 @@ function talkToNearby() {
   approvalRating = Math.min(100, approvalRating + 2);
 }
 
+
+function showGtaFloatingText(x, text, color) {
+  window.gtaToast = { x: x, text: text, color: color || '#fde047', timer: 110 };
+}
+
+function toggleVehicleHijack() {
+  const gs = window.gtaState;
+  if (!gs || !avatarMode || playerAv.dead) return;
+  if (gs.drivingVehicle) {
+    const cab = document.getElementById('vehicleCabinScreen');
+    if (cab) cab.style.display = 'none';
+    if (typeof showGtaFloatingText === 'function') {
+      showGtaFloatingText(playerAv.x, 'Exited ' + gs.drivingVehicle.type.toUpperCase(), '#38bdf8');
+    }
+    gs.drivingVehicle = null;
+  } else if (window._nearestVehicle) {
+    gs.drivingVehicle = window._nearestVehicle;
+    gs.wanted = Math.min(5, gs.wanted + 1);
+    gs.wantedTimer = 600;
+    const cab = document.getElementById('vehicleCabinScreen');
+    const cTitle = document.getElementById('cabinTitle');
+    if (cab) cab.style.display = 'flex';
+    if (cTitle) cTitle.innerText = '🚘 DRIVING ' + gs.drivingVehicle.type.toUpperCase() + ' (INTERIOR)';
+  }
+}
+
+function robNearbyCitizen() {
+  try {
+    if (!avatarMode || playerAv.dead) return;
+    const gs = window.gtaState;
+    if (gs && gs.locals) {
+      const nearL = gs.locals.find(c => Math.abs(c.x - playerAv.x) < 85);
+      if (nearL) {
+        const cash = 120 + Math.floor(Math.random() * 280);
+        if (typeof treasury !== 'undefined') treasury += cash;
+        gs.wanted = Math.min(5, gs.wanted + 1);
+        gs.wantedTimer = 600;
+        nearL.dir = Math.sign(nearL.x - playerAv.x) || 1;
+        nearL.speed = 3.2; // Runs away scared!
+        showGtaFloatingText(nearL.x, '🙌 Take $' + cash + ', do not shoot!', '#4ade80');
+        return;
+      }
+    }
+    if (typeof buildings !== 'undefined') {
+      const nearB = buildings
+      .filter(b => Math.abs(b.x - playerAv.x) < 95 && b.type !== 'border')
+      .sort((a, b2) => (a.type === 'parking' ? -50 : 0) + Math.abs(a.x - playerAv.x) - ((b2.type === 'parking' ? -50 : 0) + Math.abs(b2.x - playerAv.x)))[0];
+      if (nearB) {
+        const cash = 150 + Math.floor(Math.random() * 350);
+        if (typeof treasury !== 'undefined') treasury += cash;
+        if (gs) { gs.wanted = Math.min(5, gs.wanted + 1); gs.wantedTimer = 600; }
+        showGtaFloatingText(nearB.x, '💰 Robbed $' + cash + ' from ' + nearB.name + '!', '#4ade80');
+        return;
+      }
+    }
+    showGtaFloatingText(playerAv.x, 'Walk near a person or building to rob!', '#94a3b8');
+  } catch (e) { console.error(e); }
+}
+
 function shootAvatarGun() {
   if (!avatarMode || playerAv.dead) return;
   playBoom(340, 0.09);
-  avBullets.push({ x: playerAv.x + playerAv.dir * 16, y: playerAv.y, vx: playerAv.dir * 13 });
+  avBullets.push({ x: playerAv.x + playerAv.dir * 16, y: playerAv.y, depthY: (window.gtaState ? window.gtaState.depthY : 10), vx: playerAv.dir * 15 });
 }
 
 function killAvatar(reason) {
@@ -1634,18 +1910,366 @@ function update() {
     showNews(isGreenBoom ? '☀️ GLOBAL GREEN TECH BOOM: Microchip Prices Soared!' : '🛢️ GLOBAL OIL CRISIS: Crude Oil Prices Skyrocketed!', !isGreenBoom);
   }
 
-  ctx.fillStyle = isNight ? '#111827' : '#1e293b';
-  for (let m = -1; m < 10; m++) {
-    const mx = m * 350 - (cameraX * 0.25) % 350;
-    ctx.beginPath(); ctx.moveTo(mx, canvas.height - 60); ctx.lineTo(mx + 175, canvas.height - 205); ctx.lineTo(mx + 350, canvas.height - 60); ctx.fill();
+  const groundY = canvas.height - 60;
+
+  // 1. Far 2.5D Mountain Layer (Slow Parallax + Atmospheric Haze)
+  const farGrad = ctx.createLinearGradient(0, groundY - 240, 0, groundY);
+  farGrad.addColorStop(0, isNight ? '#1e293b' : '#475569');
+  farGrad.addColorStop(1, isNight ? '#0f172a' : '#334155');
+  ctx.fillStyle = farGrad;
+  for (let m = -1; m < 12; m++) {
+    const mx = m * 290 - (cameraX * 0.12) % 290;
+    const peakH = 175 + ((m % 3) * 28);
+    ctx.beginPath();
+    ctx.moveTo(mx - 30, groundY);
+    ctx.lineTo(mx + 145, groundY - peakH);
+    ctx.lineTo(mx + 320, groundY);
+    ctx.closePath();
+    ctx.fill();
   }
 
-  const groundY = canvas.height - 60;
-  ctx.fillStyle = activeTerritory === 'home' ? '#15803d' : '#7e22ce';
-  ctx.fillRect(0, groundY, canvas.width, 10);
-  ctx.fillStyle = '#1e293b'; ctx.fillRect(0, groundY + 10, canvas.width, 50);
-  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.setLineDash([24, 20]);
-  ctx.beginPath(); ctx.moveTo(-(cameraX % 44), groundY + 32); ctx.lineTo(canvas.width, groundY + 32); ctx.stroke(); ctx.setLineDash([]);
+  // 2. Near 2.5D Mountain Layer (Shaded Faces + Ridge Highlight)
+  for (let m = -1; m < 10; m++) {
+    const mx = m * 360 - (cameraX * 0.25) % 360;
+    const peakX = mx + 180;
+    const peakY = groundY - 155;
+
+    // Left sunlit/lit slope
+    const leftGrad = ctx.createLinearGradient(mx, peakY, peakX, groundY);
+    leftGrad.addColorStop(0, isNight ? '#334155' : '#3b4c63');
+    leftGrad.addColorStop(1, isNight ? '#0f172a' : '#1e293b');
+    ctx.fillStyle = leftGrad;
+    ctx.beginPath();
+    ctx.moveTo(mx, groundY);
+    ctx.lineTo(peakX, peakY);
+    ctx.lineTo(peakX - 18, groundY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Right shadowed slope
+    const rightGrad = ctx.createLinearGradient(peakX, peakY, mx + 360, groundY);
+    rightGrad.addColorStop(0, isNight ? '#1e293b' : '#1e293b');
+    rightGrad.addColorStop(1, isNight ? '#090d16' : '#0f172a');
+    ctx.fillStyle = rightGrad;
+    ctx.beginPath();
+    ctx.moveTo(peakX, peakY);
+    ctx.lineTo(mx + 360, groundY);
+    ctx.lineTo(peakX - 18, groundY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle Snow / Rim Cap on Peak
+    ctx.fillStyle = isNight ? 'rgba(148, 163, 184, 0.28)' : 'rgba(226, 232, 240, 0.45)';
+    ctx.beginPath();
+    ctx.moveTo(peakX, peakY);
+    ctx.lineTo(peakX - 26, peakY + 24);
+    ctx.lineTo(peakX - 6, peakY + 18);
+    ctx.lineTo(peakX + 8, peakY + 25);
+    ctx.lineTo(peakX + 24, peakY + 22);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 3. 2.5D Layered Ground (Turf Strip + Depth + Tactical Highway)
+  const turfGrad = ctx.createLinearGradient(0, groundY, 0, groundY + 14);
+  if (activeTerritory === 'home') {
+    turfGrad.addColorStop(0, '#22c55e');
+    turfGrad.addColorStop(0.5, '#15803d');
+    turfGrad.addColorStop(1, '#14532d');
+  } else {
+    turfGrad.addColorStop(0, '#a855f7');
+    turfGrad.addColorStop(0.5, '#7e22ce');
+    turfGrad.addColorStop(1, '#581c87');
+  }
+  ctx.fillStyle = turfGrad;
+  ctx.fillRect(0, groundY, canvas.width, 13);
+
+  // Top grass rim highlight
+  ctx.strokeStyle = activeTerritory === 'home' ? '#4ade80' : '#c084fc';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(canvas.width, groundY); ctx.stroke();
+
+  // Grass tufts along ground
+  ctx.fillStyle = activeTerritory === 'home' ? '#4ade80' : '#c084fc';
+  for (let g = -1; g < canvas.width / 45 + 2; g++) {
+    const gx = g * 45 - (cameraX % 45);
+    ctx.beginPath();
+    ctx.moveTo(gx, groundY); ctx.lineTo(gx + 3, groundY - 4); ctx.lineTo(gx + 6, groundY);
+    ctx.fill();
+  }
+
+  // 2.5D Road Surface with Depth Gradient
+  const roadGrad = ctx.createLinearGradient(0, groundY + 13, 0, canvas.height);
+  roadGrad.addColorStop(0, '#0f172a');
+  roadGrad.addColorStop(0.25, '#1e293b');
+  roadGrad.addColorStop(1, '#090d16');
+  ctx.fillStyle = roadGrad;
+  ctx.fillRect(0, groundY + 13, canvas.width, 47);
+
+  // Road shoulder curb line
+  ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(0, groundY + 14); ctx.lineTo(canvas.width, groundY + 14); ctx.stroke();
+
+  // Center Dashed Highway Line
+  ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2.2; ctx.setLineDash([26, 22]);
+  ctx.beginPath(); ctx.moveTo(-(cameraX % 48), groundY + 35); ctx.lineTo(canvas.width, groundY + 35); ctx.stroke(); ctx.setLineDash([]);
+
+  
+  
+  // RENDER 2.5D CITY BUS STOP AT 1560m & MAKE CITY BUS STOP THERE
+  const busStopPos = 1560;
+  const bStopSx = busStopPos - cameraX;
+  if (bStopSx > -120 && bStopSx < canvas.width + 120) {
+    ctx.save();
+    // Bus Stop Shelter Roof & Pillars
+    ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2;
+    ctx.fillRect(bStopSx - 36, groundY - 50, 72, 7);
+    ctx.strokeRect(bStopSx - 36, groundY - 50, 72, 7);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(bStopSx - 28, groundY - 43, 4, 43);
+    ctx.fillRect(bStopSx + 24, groundY - 43, 4, 43);
+    // Waiting Bench
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(bStopSx - 20, groundY - 12, 40, 12);
+    // Bus Stop Signpost
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(bStopSx + 36, groundY - 44, 3, 44);
+    ctx.beginPath(); ctx.arc(bStopSx + 37.5, groundY - 48, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#facc15'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('🚌 CITY BUS STOP', bStopSx, groundY - 56);
+    ctx.restore();
+  }
+
+  // GUARANTEED SELF-INITIALIZING TRAIN, PARKING BIKES/CARS & CITY BUS
+  try {
+
+  if (!window.transitState) {
+    window.transitState = { stationX: 2095, trainX: 2050, trainSpeed: 4.5, trainStopTimer: 180 };
+  }
+  if (!window.gtaState) {
+    window.gtaState = { depthY: 16, wanted: 0, wantedTimer: 0, drivingVehicle: null, chasePolice: [], extraVehicles: [] };
+  }
+  if (!window.gtaState.extraVehicles || window.gtaState.extraVehicles.length === 0) {
+    window.gtaState.extraVehicles = [
+      { type: 'bike', x: 1685, depthY: 6,  dir: 1,  speed: 0,   parked: true,  color: '#ef4444' },
+      { type: 'bike', x: 1715, depthY: 6,  dir: 1,  speed: 0,   parked: true,  color: '#22c55e' },
+      { type: 'car',  x: 1755, depthY: 8,  dir: 1,  speed: 0,   parked: true,  color: '#38bdf8' },
+      { type: 'car',  x: 1805, depthY: 8,  dir: -1, speed: 0,   parked: true,  color: '#facc15' },
+      { type: 'bus',  x: 1920, depthY: 26, dir: -1, speed: 1.8, parked: false, color: '#eab308' },
+      { type: 'car',  x: 1550, depthY: 22, dir: 1,  speed: 2.3, parked: false, color: '#a855f7' }
+    ];
+  }
+
+  // 1. Draw Railway Track & Moving/Stopping Express Train
+  const ts = window.transitState;
+  const spd = typeof timeSpeed !== 'undefined' ? timeSpeed : 1;
+  if (ts.trainStopTimer > 0) {
+    ts.trainStopTimer--;
+  } else {
+    ts.trainX += ts.trainSpeed * spd;
+    if (Math.abs(ts.trainX - ts.stationX) < 6) ts.trainStopTimer = 260;
+    if (ts.trainX > 2650) ts.trainX = 250;
+  }
+
+  ctx.save();
+  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(0, groundY + 11); ctx.lineTo(canvas.width, groundY + 11); ctx.stroke();
+  ctx.restore();
+
+  const trx = ts.trainX - cameraX;
+  if (trx > -280 && trx < canvas.width + 280) {
+    ctx.save();
+    ctx.translate(trx, groundY + 9);
+    for (let coach = -1; coach <= 1; coach++) {
+      const cx = coach * 78;
+      ctx.fillStyle = coach === 1 ? '#0284c7' : '#1e293b';
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(cx - 35, -30, 70, 26, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      for (let wx = -24; wx <= 18; wx += 14) ctx.fillRect(cx + wx, -23, 9, 8);
+    }
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath(); ctx.arc(115, -14, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  var trRideBtn = document.getElementById('trainRideBtn');
+  var trRideBtn = document.getElementById('trainRideBtn'); if (trRideBtn && typeof avatarMode !== 'undefined' && avatarMode && typeof playerAv !== 'undefined') {
+    if (Math.abs(ts.trainX - playerAv.x) < 170) {
+      if(trRideBtn) trRideBtn.style.display = 'inline-block';
+      trRideBtn.innerText = '🚆 Board Train';
+    } else {
+      if(trRideBtn) trRideBtn.style.display = 'none';
+    }
+  }
+
+  // 2. Draw Parked Bikes/Cars at Parking Lot & Moving Bus/Cars
+  const gs = window.gtaState;
+  let nearVeh = null;
+  let minD = 68;
+  gs.extraVehicles.forEach(v => {
+    if (gs.drivingVehicle !== v && !v.parked) {
+      v.x += v.dir * v.speed * spd;
+      if (v.x > 2500) v.dir = -1;
+      if (v.x < 250) v.dir = 1;
+    }
+    if (gs.drivingVehicle === v && typeof avatarMode !== 'undefined' && avatarMode && typeof playerAv !== 'undefined') {
+      v.x = playerAv.x;
+      v.dir = playerAv.dir;
+      v.depthY = gs.depthY;
+      v.parked = false;
+    }
+    if (typeof playerAv !== 'undefined') {
+      const d = Math.abs(v.x - playerAv.x);
+      if (d < minD) { minD = d; nearVeh = v; }
+    }
+    const vsx = v.x - cameraX;
+    const vy = groundY + (v.depthY !== undefined ? v.depthY : 18);
+    if (vsx > -100 && vsx < canvas.width + 100) {
+      ctx.save();
+      ctx.translate(vsx, vy);
+      ctx.scale(v.dir, 1);
+      if (v.type === 'bike') {
+        ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(-11, -5, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(11, -5, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = v.color;
+        ctx.beginPath(); ctx.moveTo(-13, -8); ctx.lineTo(2, -17); ctx.lineTo(15, -9); ctx.lineTo(4, -5); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fef08a'; ctx.fillRect(12, -11, 4, 3);
+      } else if (v.type === 'bus') {
+        ctx.fillStyle = v.color; ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(-40, -30, 80, 24, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        for (let wx = -30; wx <= 22; wx += 14) ctx.fillRect(wx, -25, 10, 8);
+        ctx.fillStyle = '#111827';
+        ctx.beginPath(); ctx.arc(-22, -5, 6, 0, Math.PI * 2); ctx.arc(22, -5, 6, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.fillStyle = v.color; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(-24, -17, 48, 12, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.moveTo(-13, -17); ctx.lineTo(-6, -24); ctx.lineTo(9, -24); ctx.lineTo(15, -17); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(-14, -5, 5, 0, Math.PI * 2); ctx.arc(14, -5, 5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+  });
+
+  const hBtn = document.getElementById('hijackBtn');
+  if (hBtn && typeof avatarMode !== 'undefined' && avatarMode) {
+    if (gs.drivingVehicle) {
+      hBtn.style.display = 'inline-block';
+      hBtn.innerText = '🚪 Exit ' + gs.drivingVehicle.type.toUpperCase();
+    } else if (nearVeh) {
+      window._nearestVehicle = nearVeh;
+      hBtn.style.display = 'inline-block';
+      hBtn.innerText = nearVeh.type === 'bike' ? '🏍️ Ride Bike' : (nearVeh.type === 'bus' ? '🚌 Hijack Bus' : '🚗 Hijack Car');
+    } else {
+      window._nearestVehicle = null;
+      hBtn.style.display = 'none';
+    }
+  }
+
+  
+  } catch (err) { console.warn('Transit render:', err); }
+  // GPS Location Indicator & City-Wide Bikes/Bus
+  if (typeof playerAv !== 'undefined' && typeof avatarMode !== 'undefined' && avatarMode) {
+    const px = Math.round(playerAv.x);
+    let placeTag = 'City Road';
+    if (Math.abs(px - 1740) < 130) placeTag = '🅿️ City Parking Lot';
+    else if (Math.abs(px - 2095) < 130) placeTag = '🚉 Railway Station';
+    else if (Math.abs(px - 1120) < 120) placeTag = '⛏️ Gold Mine';
+    else if (px > 2350) placeTag = '🚨 National Border';
+    else if (px < 850) placeTag = '🏙️ Main Town';
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.roundRect(canvas.width/2 - 125, 10, 250, 24, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('📍 ' + px + 'm | ' + placeTag + ' (Train: ' + Math.round(window.transitState ? window.transitState.trainX : 0) + 'm)', canvas.width/2, 26);
+    ctx.restore();
+  }
+
+  // RENDER RAILWAY TRACK, EXPRESS TRAIN, PARKING LOT BIKES/CARS & CITY BUS ON TOP OF ROAD
+  if (typeof renderRailwayAndBusStop === 'function') {
+    renderRailwayAndBusStop();
+  }
+  if (window.gtaState && window.gtaState.extraVehicles) {
+    let closestV = null;
+    let minD = 68;
+    window.gtaState.extraVehicles.forEach(v => {
+      if (v.type === 'bus' && window.gtaState.drivingVehicle !== v) {
+      if (v.stopTimer && v.stopTimer > 0) { v.stopTimer--; }
+      else if (Math.abs(v.x - 1560) < 5 && !v.justStopped) { v.stopTimer = 220; v.justStopped = true; }
+      else if (Math.abs(v.x - 1560) > 80) { v.justStopped = false; }
+    }
+    if (window.gtaState.drivingVehicle !== v && !v.parked && !(v.stopTimer && v.stopTimer > 0)) {
+        v.x += v.dir * v.speed * (typeof timeSpeed !== 'undefined' ? timeSpeed : 1);
+        if (v.x > 2500) v.dir = -1;
+        if (v.x < 280) v.dir = 1;
+      }
+      if (window.gtaState.drivingVehicle === v && typeof avatarMode !== 'undefined' && avatarMode) {
+        v.x = playerAv.x;
+        v.dir = playerAv.dir;
+        v.depthY = window.gtaState.depthY;
+        v.parked = false;
+      }
+      if (typeof playerAv !== 'undefined') {
+        const d = Math.abs(v.x - playerAv.x);
+        if (d < minD) { minD = d; closestV = v; }
+      }
+      const vsx = v.x - cameraX;
+      const vy = groundY + (v.depthY !== undefined ? v.depthY : 20);
+      if (vsx > -100 && vsx < canvas.width + 100) {
+        ctx.save();
+        ctx.translate(vsx, vy);
+        ctx.scale(v.dir, 1);
+        if (v.type === 'bike') {
+          ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(-11, -5, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(11, -5, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = v.color;
+          ctx.beginPath(); ctx.moveTo(-13, -8); ctx.lineTo(2, -17); ctx.lineTo(15, -9); ctx.lineTo(4, -5); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#fef08a'; ctx.fillRect(12, -11, 4, 3);
+        } else if (v.type === 'bus') {
+          ctx.fillStyle = v.color; ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.roundRect(-40, -30, 80, 24, 4); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#0f172a';
+          for (let wx = -30; wx <= 22; wx += 14) ctx.fillRect(wx, -25, 10, 8);
+          ctx.fillStyle = '#111827';
+          ctx.beginPath(); ctx.arc(-22, -5, 6, 0, Math.PI * 2); ctx.arc(22, -5, 6, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.fillStyle = v.color; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.roundRect(-24, -17, 48, 12, 4); ctx.fill(); gCtx_none = 0; ctx.stroke();
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath(); ctx.moveTo(-13, -17); ctx.lineTo(-6, -24); ctx.lineTo(9, -24); ctx.lineTo(15, -17); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath(); ctx.arc(-14, -5, 5, 0, Math.PI * 2); ctx.arc(14, -5, 5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+    });
+    const hBtn = document.getElementById('hijackBtn');
+    if (hBtn && typeof avatarMode !== 'undefined' && avatarMode) {
+      if (window.gtaState.drivingVehicle) {
+        hBtn.style.display = 'inline-block';
+        hBtn.innerText = '🚪 Exit ' + window.gtaState.drivingVehicle.type.toUpperCase();
+      } else if (closestV) {
+        window._nearestVehicle = closestV;
+        hBtn.style.display = 'inline-block';
+        hBtn.innerText = closestV.type === 'bike' ? '🏍️ Ride Bike' : (closestV.type === 'bus' ? '🚌 Hijack Bus' : '🚗 Hijack Car');
+      } else {
+        window._nearestVehicle = null;
+        hBtn.style.display = 'none';
+      }
+    }
+  }
+
 
   if (activeTerritory !== 'home') {
     ctx.fillStyle = '#c084fc'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'left';
@@ -1655,19 +2279,164 @@ function update() {
   buildings.filter(b => (b.territory || 'home') === activeTerritory).forEach(b => {
     const sx = b.x - cameraX;
     if (sx + b.w < -50 || sx - b.w > canvas.width + 50) return;
-    ctx.fillStyle = b.color; ctx.fillRect(sx - b.w/2, groundY - b.h, b.w, b.h);
-    if (b.name.includes('Bank')) {
-      ctx.fillStyle = '#facc15'; ctx.font = 'bold 24px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('$', sx, groundY - b.h/2 + 8);
-    } else if (b.name.includes('Hospital')) {
-      ctx.fillStyle = '#fff'; ctx.fillRect(sx - 12, groundY - b.h/2 - 12, 24, 24);
-      ctx.fillStyle = '#ef4444'; ctx.fillRect(sx - 3, groundY - b.h/2 - 9, 6, 18); ctx.fillRect(sx - 9, groundY - b.h/2 - 3, 18, 6);
+    if (b.type === 'border') {
+      ctx.save();
+      const tx = sx - 26;
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(tx - 12, groundY); ctx.lineTo(tx - 7, groundY - 75);
+      ctx.moveTo(tx + 12, groundY); ctx.lineTo(tx + 7, groundY - 75);
+      ctx.moveTo(tx - 11, groundY - 15); ctx.lineTo(tx + 9, groundY - 45);
+      ctx.moveTo(tx + 11, groundY - 15); ctx.lineTo(tx - 9, groundY - 45);
+      ctx.moveTo(tx - 9, groundY - 45); ctx.lineTo(tx + 7, groundY - 75);
+      ctx.moveTo(tx + 9, groundY - 45); ctx.lineTo(tx - 7, groundY - 75);
+      ctx.stroke();
+
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(tx - 14, groundY - 95, 28, 20);
+      ctx.strokeRect(tx - 14, groundY - 95, 28, 20);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(tx - 9, groundY - 90, 18, 6);
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.moveTo(tx - 18, groundY - 95);
+      ctx.lineTo(tx, groundY - 107);
+      ctx.lineTo(tx + 18, groundY - 95);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      ctx.shadowColor = "#ff1e1e";
+      ctx.shadowBlur = 6;
+      ctx.strokeStyle = "rgba(239, 68, 68, 0.55)";
+      ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, groundY); ctx.stroke();
+
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, groundY); ctx.stroke();
+
+      ctx.fillStyle = "#fca5a5";
+      ctx.beginPath(); ctx.ellipse(sx, groundY, 10, 3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    } else if (b.type === 'parking') {
+      // Open-Air 2.5D City Parking Lot with Roof Canopy & Pillars
+      ctx.save();
+      const bx = sx - b.w/2;
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(bx, groundY - 6, b.w, 6);
+      ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+      ctx.fillRect(bx - 4, groundY - 56, b.w + 8, 8);
+      ctx.strokeRect(bx - 4, groundY - 56, b.w + 8, 8);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(bx + 10, groundY - 48, 5, 42);
+      ctx.fillRect(bx + b.w - 15, groundY - 48, 5, 42);
+      ctx.restore();
+    } else if (b.type === 'park') {
+      ctx.save();
+      ctx.fillStyle = '#15803d';
+      ctx.fillRect(sx - b.w/2, groundY - 8, b.w, 8);
+      for (let t = -2; t <= 2; t++) {
+        const tx = sx + t * 32;
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(tx - 3, groundY - 26, 6, 20);
+        ctx.fillStyle = '#166534';
+        ctx.beginPath(); ctx.arc(tx, groundY - 34, 16, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath(); ctx.arc(tx - 3, groundY - 37, 11, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
     } else if (b.type === 'mine') {
-      ctx.fillStyle = '#1c1917'; ctx.beginPath(); ctx.arc(sx, groundY, 22, Math.PI, 0); ctx.fill();
+      ctx.save();
+      ctx.fillStyle = '#292524';
+      ctx.beginPath(); ctx.arc(sx, groundY, 26, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#0c0a09';
+      ctx.beginPath(); ctx.arc(sx, groundY, 19, Math.PI, 0); ctx.fill();
+      ctx.strokeStyle = '#92400e'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(sx, groundY, 21, Math.PI, 0); ctx.stroke();
+      ctx.shadowColor = '#facc15'; ctx.shadowBlur = 10;
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.arc(sx, groundY - 19, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
       if (isWork) {
-        drawStickman(sx - 32, groundY, '#facc15', Date.now()*0.02, false, 'miner');
+        drawStickman(sx - 34, groundY, '#facc15', Date.now()*0.02, false, 'miner');
         if (Math.random() < 0.025 * timeSpeed) treasury += 18;
       }
+    } else {
+      ctx.save();
+      const bx = sx - b.w/2;
+      const by = groundY - b.h;
+      const depth = 12;
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.beginPath();
+      ctx.moveTo(bx + b.w, by);
+      ctx.lineTo(bx + b.w + depth, by + 6);
+      ctx.lineTo(bx + b.w + depth, groundY);
+      ctx.lineTo(bx + b.w, groundY);
+      ctx.closePath();
+      ctx.fill();
+
+      const bGrad = ctx.createLinearGradient(bx, by, bx, groundY);
+      bGrad.addColorStop(0, b.color);
+      bGrad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = bGrad;
+      ctx.fillRect(bx, by, b.w, b.h);
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(bx, by, b.w, b.h);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(bx - 3, by - 5, b.w + 6, 5);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+      ctx.fillRect(bx - 3, by - 5, b.w + 6, 1.5);
+
+      const cols = Math.max(2, Math.floor((b.w - 24) / 22));
+      const rows = Math.max(1, Math.floor((b.h - 28) / 20));
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const wx = bx + 14 + c * ((b.w - 28) / Math.max(1, cols - 1)) - 5;
+          const wy = by + 12 + r * 18;
+          if (wy + 10 < groundY - 18) {
+            const lit = isNight || ((r + c) % 2 === 0);
+            ctx.fillStyle = lit ? (b.name.includes('Police') ? '#38bdf8' : '#fef08a') : '#1e293b';
+            if (lit) { ctx.shadowColor = b.name.includes('Police') ? '#38bdf8' : '#facc15'; ctx.shadowBlur = 0; }
+            ctx.fillRect(wx, wy, 10, 11);
+            ctx.shadowBlur = 0;
+          }
+        }
+      }
+
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(sx - 8, groundY - 16, 16, 16);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(sx - 8, groundY - 16, 16, 16);
+      ctx.restore();
+    }
+
+    if (b.name.includes('Bank')) {
+      ctx.save();
+      ctx.shadowColor = '#facc15'; ctx.shadowBlur = 10;
+      ctx.fillStyle = '#facc15'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('$', sx, groundY - b.h + 24);
+      ctx.restore();
+    } else if (b.name.includes('Hospital')) {
+      ctx.save();
+      ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 8;
+      ctx.fillStyle = '#fff'; ctx.fillRect(sx - 11, groundY - b.h + 8, 22, 22);
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(sx - 3, groundY - b.h + 11, 6, 16); ctx.fillRect(sx - 8, groundY - b.h + 16, 16, 6);
+      ctx.restore();
+    } else if (b.name.includes('Police')) {
+      ctx.save();
+      const sirenRed = Math.floor(Date.now() / 200) % 2 === 0;
+      ctx.shadowColor = sirenRed ? '#ef4444' : '#38bdf8'; ctx.shadowBlur = 12;
+      ctx.fillStyle = sirenRed ? '#ef4444' : '#38bdf8';
+      ctx.fillRect(sx - 10, groundY - b.h - 9, 20, 4);
+      ctx.restore();
     }
     if (b.type === 'industry' && b.product && isWork && Math.random() < (nationalBelief === 'rational' ? 0.022 : 0.015) * timeSpeed) inventory[b.product].qty += 1;
     ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
@@ -1689,7 +2458,11 @@ function update() {
   });
 
   borderGuards = Math.min(borderGuards, myTotalArmy); const visSol = Math.min(10, borderGuards);
-  for (let i = 0; i < visSol; i++) drawStickman(borderX - 38 - i * 24, groundY, "#00e5ff", Date.now()*0.005 + i, true, "guard");
+  for (let i = 0; i < visSol; i++) {
+    const patrolOffset = Math.sin(Date.now() * 0.0012 + i * 1.7) * 28;
+    const walkPhase = Date.now() * 0.008 + i * 2;
+    drawStickman(borderX - 55 - i * 42 + patrolOffset, groundY, "#00e5ff", walkPhase, true, "guard");
+  }
 
   // Random Terrorist Raid in City/Border
   if (Math.random() < 0.0012 * timeSpeed && terrorists.length === 0) {
@@ -1701,7 +2474,7 @@ function update() {
     pushWorldNews(`🚨 BREAKING: Intelligence confirms ${sponsor.name} funded border terrorists!`);
   }
   const tBtn = document.getElementById('terrorFireBtn');
-  if (tBtn) tBtn.style.display = terrorists.length > 0 ? 'block' : 'none';
+  if (tBtn) if(trRideBtn) trRideBtn.style.display = terrorists.length > 0 ? 'block' : 'none';
   const tBar = document.getElementById('threatBar');
   if (tBar) {
     if (terrorists.length > 0) {
@@ -1783,6 +2556,121 @@ function update() {
       if (Math.random() < 0.03) treasury = Math.max(0, treasury - 5);
     }
   }
+  if (typeof renderRailwayAndBusStop === 'function') renderRailwayAndBusStop();
+  // 3D Glowing Tanks, Fighter Jets & Live Combat FX
+  if (typeof window.fxParticles === 'undefined') window.fxParticles = [];
+
+  const visTanks = Math.min(4, typeof myTanks !== 'undefined' ? myTanks : 0);
+  for (let t = 0; t < visTanks; t++) {
+    if (!(typeof activeWar !== 'undefined' && activeWar)) break;
+    const tx = borderX - 95 - t * 68 - cameraX;
+    if (tx > -80 && tx < canvas.width + 80) {
+      ctx.save();
+      ctx.translate(tx, groundY);
+      ctx.shadowColor = '#00e5ff'; ctx.shadowBlur = 12;
+
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(-24, -10, 48, 10, 5); ctx.fill(); ctx.stroke();
+      for (let w = -18; w <= 18; w += 9) {
+        ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(w, -5, 2.2, 0, Math.PI * 2); ctx.fill();
+      }
+
+      const hullGrad = ctx.createLinearGradient(-22, -20, 22, -10);
+      hullGrad.addColorStop(0, '#0284c7'); hullGrad.addColorStop(1, '#0c4a6e');
+      ctx.fillStyle = hullGrad;
+      ctx.beginPath();
+      ctx.moveTo(-22, -10); ctx.lineTo(-16, -20); ctx.lineTo(18, -20); ctx.lineTo(23, -10);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = '#0369a1';
+      ctx.beginPath(); ctx.roundRect(-10, -28, 20, 8, 3); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.moveTo(10, -24); ctx.lineTo(32, -25); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  const visJets = Math.min(3, typeof myJets !== 'undefined' ? myJets : 0);
+  for (let j = 0; j < visJets; j++) {
+    const jx = ((Date.now() * 0.14 + j * 420) % (canvas.width + 500)) - 150;
+    const jy = 78 + j * 26 + Math.sin(Date.now() * 0.004 + j) * 6;
+    ctx.save();
+    ctx.translate(jx, jy);
+    ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 14;
+
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath(); ctx.moveTo(-24, 0); ctx.lineTo(-38 - Math.random()*8, -3); ctx.lineTo(-38 - Math.random()*8, 3); ctx.closePath(); ctx.fill();
+
+    const jetGrad = ctx.createLinearGradient(-24, -8, 26, 6);
+    jetGrad.addColorStop(0, '#0284c7'); jetGrad.addColorStop(0.6, '#38bdf8'); jetGrad.addColorStop(1, '#e0f2fe');
+    ctx.fillStyle = jetGrad;
+    ctx.beginPath();
+    ctx.moveTo(26, 2); ctx.lineTo(-18, -5); ctx.lineTo(-24, -13); ctx.lineTo(-14, -3);
+    ctx.lineTo(-24, 4); ctx.lineTo(10, 5);
+    ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath(); ctx.ellipse(6, -2, 6, 2.2, 0.1, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  if (typeof terrorists !== 'undefined' && terrorists.length > 0) {
+    terrorists.forEach(tr => {
+      const tsx = tr.x - cameraX;
+      if (tsx > -50 && tsx < canvas.width + 50 && Math.random() < 0.35) {
+        window.fxParticles.push({ x: borderX - 35, y: groundY - 31, vx: 14, vy: (Math.random()-0.5)*1.5, col: '#00e5ff', life: 14 });
+        window.fxParticles.push({ x: tr.x - 10, y: groundY - 31, vx: -13, vy: (Math.random()-0.5)*1.5, col: '#ff3b3b', life: 14 });
+      }
+    });
+  }
+  if (typeof criminals !== 'undefined' && criminals.length > 0 && policeCount > 0) {
+    criminals.forEach(cr => {
+      if (Math.abs(cr.x - policeCar.x) < 95 && Math.random() < 0.3) {
+        window.fxParticles.push({ x: policeCar.x, y: groundY - 28, vx: Math.sign(cr.x - policeCar.x)*12, vy: (Math.random()-0.5)*2, col: '#38bdf8', life: 10 });
+      }
+    });
+  }
+
+  for (let p = window.fxParticles.length - 1; p >= 0; p--) {
+    const pt = window.fxParticles[p];
+    pt.x += pt.vx; pt.y += pt.vy; pt.life--;
+    const psx = pt.x - cameraX;
+    if (psx > -20 && psx < canvas.width + 20) {
+      ctx.save();
+      ctx.shadowColor = pt.col; ctx.shadowBlur = 10;
+      ctx.strokeStyle = pt.col; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(psx, pt.y); ctx.lineTo(psx - pt.vx * 1.4, pt.y - pt.vy * 1.4); ctx.stroke();
+      ctx.restore();
+    }
+    if (pt.life <= 0) window.fxParticles.splice(p, 1);
+  }
+
+// Smart Auto-Pilot AI when Avatar Mode is ON
+  const avBtn = document.getElementById('avatarToggleBtn');
+  const isAvatarOn = avBtn && avBtn.innerText.includes('ON');
+  if (isAvatarOn) {
+    // 1. Auto-dispatch Rescue Chopper for Flood/Earthquake
+    if (typeof activeDisaster !== 'undefined' && activeDisaster && typeof rescueChopper !== 'undefined' && !rescueChopper) {
+      if (typeof dispatchRescueChopper === 'function') dispatchRescueChopper();
+    }
+    // 2. Auto-dispatch Army & Auto-Shoot Terrorists
+    const tBar = document.getElementById('threatBar');
+    if (tBar && tBar.style.display !== 'none') {
+      if (typeof dispatchArmyToThreat === 'function') dispatchArmyToThreat();
+      else if (typeof dispatchPoliceToThreat === 'function') dispatchPoliceToThreat();
+    }
+    const fBtn = document.getElementById('terrorFireBtn');
+    if (fBtn && fBtn.style.display !== 'none' && Math.random() < 0.12) {
+      if (typeof shootTerrorists === 'function') shootTerrorists();
+    }
+    // 3. Auto Anti-Corruption Raid on Scam Alerts
+    const raidBtn = document.querySelector('#newsTicker button');
+    if (raidBtn && raidBtn.innerText.includes('Raid')) {
+      raidBtn.click();
+    }
+  }
+
   // Random Enemy Nation Counter-Attack!
   if (!activeWar && nukes === 0 && Math.random() < 0.00025 * timeSpeed) {
     const attacker = countries.find(c => !c.conquered && c.army < myTotalArmy * 15);
@@ -1975,22 +2863,13 @@ function update() {
     // Camera smoothly follows your Avatar!
     cameraX = Math.max(0, Math.min(WORLD_WIDTH - canvas.width, playerAv.x - canvas.width / 2));
 
-    // Car Hitbox Danger! If hit by a fast car on the road while not jumping -> take heavy damage!
-    if (!isNight && playerAv.y > -12) {
-      cars.forEach(v => {
-        if (Math.abs(v.x - playerAv.x) < (v.w / 2 + 8)) {
-          playerAv.hp -= 1.8;
-          playerAv.x += v.dir * 12;
-          if (playerAv.hp <= 0) killAvatar('Hit by a Speeding Vehicle on Highway');
-        }
-      });
-    }
+    // Car traffic collision completely disabled
 
     // Enemy Gunfire Danger (Terrorists & Criminals shoot back at your Avatar!)
     terrorists.forEach(tr => {
       if (Math.abs(tr.x - playerAv.x) < 120) {
         playerAv.hp -= 0.45 * timeSpeed;
-        if (playerAv.hp <= 0) killAvatar('Shot by Border Terrorists');
+        if (playerAv.hp <= 0) if (!window.intState || !window.intState.active) killAvatar('Shot by Border Terrorists');
       }
     });
     criminals.forEach(cr => {
@@ -2074,93 +2953,1044 @@ update();
 
 function drawStickman(x, y, color, phase = 0, hasGun = false, role = "") {
   const sx = x - cameraX;
-  if (sx < -60 || sx > canvas.width + 60) return;
+  if (sx < -70 || sx > canvas.width + 70) return;
   ctx.save();
   ctx.translate(sx, y);
 
-  const isEnemy = role === "terrorist" || color === "#ef4444" || color === "#f97316";
-  const isPolice = color === "#60a5fa";
-  const isCommand = color === "#4ade80" || color === "#facc15";
-  const mainCol = isEnemy ? "#ff2a2a" : (isPolice ? "#38bdf8" : (isCommand ? color : "#00e5ff"));
-  const darkCol = isEnemy ? "#450a0a" : "#082f49";
-  const dir = isEnemy ? -1 : 1;
+  const isEnemy = role === "terrorist" || role === "terror" || color === "#ef4444" || color === "#f97316";
+  const isPolice = role === "police" || color === "#60a5fa";
+  const isGuard = role === "guard";
+  const isMiner = role === "miner";
+  const isVillager = !isEnemy && !isPolice && !isGuard && !isMiner && !hasGun && role === "";
+  const isCommander = (role === "army" && color !== "#00e5ff") || color === "#4ade80" || color === "#e2e8f0";
 
-  ctx.shadowColor = mainCol;
-  ctx.shadowBlur = 11;
+  let glowCol = "#00e5ff", rimCol = "#bae6fd", midCol = "#0284c7", deepCol = "#0369a1";
+  if (isEnemy) {
+    glowCol = "#ff3b3b"; rimCol = "#fca5a5"; midCol = "#dc2626"; deepCol = "#7f1d1d";
+  } else if (isPolice) {
+    glowCol = "#60a5fa"; rimCol = "#dbeafe"; midCol = "#2563eb"; deepCol = "#1e3a8a";
+  } else if (isMiner || isVillager) {
+    glowCol = "#facc15"; rimCol = "#fef08a"; midCol = "#eab308"; deepCol = "#854d0e";
+  } else if (isCommander) {
+    glowCol = "#38bdf8"; rimCol = "#e0f2fe"; midCol = "#0284c7"; deepCol = "#0c4a6e";
+  }
+
+  const dir = isEnemy ? -1 : 1;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-
   const swing = Math.sin(phase * 14) * 5;
 
-  // Muscular Legs
-  ctx.strokeStyle = mainCol;
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(-3, -20); ctx.lineTo(-7 - swing, -10); ctx.lineTo(-9 - swing, 0);
-  ctx.moveTo(3, -20); ctx.lineTo(7 + swing, -10); ctx.lineTo(9 + swing, 0);
-  ctx.stroke();
+  const bodyGrad = ctx.createLinearGradient(-10, -55, 10, 0);
+  bodyGrad.addColorStop(0, rimCol);
+  bodyGrad.addColorStop(0.35, midCol);
+  bodyGrad.addColorStop(1, deepCol);
 
-  // Armored Torso
-  ctx.fillStyle = darkCol;
-  ctx.strokeStyle = mainCol;
-  ctx.lineWidth = 2.2;
+  ctx.shadowColor = glowCol;
+  ctx.shadowBlur = 0;
+
+  const drawLimb = (x1, y1, x2, y2, x3, y3, w) => {
+    ctx.strokeStyle = rimCol;
+    ctx.lineWidth = w + 1.8;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = midCol;
+    ctx.lineWidth = w - 0.6;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.stroke();
+    ctx.shadowBlur = 0;
+  };
+
+  drawLimb(-3.5, -20, -6 - swing * 0.7, -10, -8 - swing, 0, 4.4);
+  drawLimb(3.5, -20, 6 + swing * 0.7, -10, 8 + swing, 0, 4.4);
+
+  ctx.fillStyle = bodyGrad;
+  ctx.strokeStyle = rimCol;
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.moveTo(-7, -39); ctx.lineTo(7, -39);
-  ctx.lineTo(4.5, -20); ctx.lineTo(-4.5, -20);
+  ctx.moveTo(-8.5, -40);
+  ctx.lineTo(8.5, -40);
+  ctx.lineTo(5.5, -19);
+  ctx.lineTo(-5.5, -19);
   ctx.closePath();
-  ctx.fill(); ctx.stroke();
-
-  // Golden Cross-Strap & Belt
-  ctx.strokeStyle = isEnemy ? "#fb923c" : "#facc15";
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.moveTo(-5, -22); ctx.lineTo(5, -22);
-  if (!isEnemy) { ctx.moveTo(-5, -37); ctx.lineTo(4, -22); }
+  ctx.fill();
   ctx.stroke();
 
-  // Glowing Head
-  ctx.fillStyle = darkCol;
-  ctx.strokeStyle = mainCol;
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.arc(0, -47, 6.8, 0, Math.PI * 2);
-  ctx.fill(); ctx.stroke();
-
-  // Military Officer Cap / Enemy Beret
-  ctx.fillStyle = mainCol;
-  ctx.beginPath();
-  if (!isEnemy) {
-    ctx.ellipse(0, -52.5, 8.5, 3.2, 0, Math.PI, 0);
-    ctx.fill();
-    ctx.fillRect(-6 * dir, -52.5, 14 * dir, 1.8);
-    ctx.fillStyle = "#facc15";
-    ctx.beginPath(); ctx.arc(2 * dir, -54, 1.4, 0, Math.PI * 2); ctx.fill();
-  } else {
-    ctx.ellipse(1, -52.5, 8, 3.5, 0.25, Math.PI, 0);
-    ctx.fill();
-  }
-
-  // Arms & Assault Rifle
-  ctx.strokeStyle = mainCol;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(0, -36);
-  ctx.lineTo(9 * dir, -31);
-  ctx.stroke();
-
-  if (hasGun || isEnemy || isPolice || isCommand) {
-    ctx.shadowBlur = 4;
-    ctx.strokeStyle = "#e2e8f0";
-    ctx.lineWidth = 2.4;
+  if (!isMiner && !isVillager) {
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = isEnemy ? "#fb923c" : "#facc15";
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.moveTo(3 * dir, -31);
-    ctx.lineTo(20 * dir, -31);
-    ctx.moveTo(8 * dir, -31);
-    ctx.lineTo(7 * dir, -26.5);
+    ctx.moveTo(-5.8, -21); ctx.lineTo(5.8, -21);
+    if (!isEnemy) { ctx.moveTo(-6 * dir, -39); ctx.lineTo(5 * dir, -21); }
     ctx.stroke();
+    ctx.fillStyle = "#fef08a";
+    ctx.fillRect(-1.5, -22.5, 3, 3);
   }
+
+  ctx.shadowBlur = 0;
+  const headGrad = ctx.createRadialGradient(-2 * dir, -50, 1, 0, -47, 8);
+  headGrad.addColorStop(0, rimCol);
+  headGrad.addColorStop(0.5, midCol);
+  headGrad.addColorStop(1, deepCol);
+  ctx.fillStyle = headGrad;
+  ctx.strokeStyle = rimCol;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(0, -47.5, 7.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.shadowBlur = 0;
+  if (isMiner || isVillager) {
+    ctx.fillStyle = "#facc15";
+    ctx.strokeStyle = "#fef9c3";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(0, -51, 8, Math.PI, 0);
+    ctx.fill(); ctx.stroke();
+    ctx.fillRect(-9.5, -51.5, 19, 2.2);
+  } else if (!isEnemy) {
+    ctx.fillStyle = midCol;
+    ctx.strokeStyle = rimCol;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.ellipse(0, -53.5, 9.5, 3.6, 0, Math.PI, 0);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(-5 * dir, -53.5, 13.5 * dir, 2.2);
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath(); ctx.arc(2.5 * dir, -55, 1.7, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.fillStyle = "#ef4444";
+    ctx.strokeStyle = "#fca5a5";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(1.5, -53.5, 8.8, 3.8, 0.22, Math.PI, 0);
+    ctx.fill(); ctx.stroke();
+  }
+
+  if (isCommander) {
+    drawLimb(0, -37, -7 * dir, -31, -4 * dir, -23, 3.8);
+    drawLimb(0, -37, 7 * dir, -35, 11 * dir, -34, 3.8);
+
+    const fx = 11 * dir;
+    const wave = Math.sin(Date.now() * 0.008 + x) * 3;
+    ctx.shadowColor = "#facc15";
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#fef08a";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(fx, 0); ctx.lineTo(fx, -78); ctx.stroke();
+    const flagGrad = ctx.createLinearGradient(fx, -77, fx + 26 * dir, -60);
+    flagGrad.addColorStop(0, "#fde047");
+    flagGrad.addColorStop(1, "#ca8a04");
+    ctx.fillStyle = flagGrad;
+    ctx.beginPath();
+    ctx.moveTo(fx, -77);
+    ctx.quadraticCurveTo(fx + 13 * dir, -80 + wave, fx + 26 * dir, -75 - wave);
+    ctx.lineTo(fx + 26 * dir, -59 - wave);
+    ctx.quadraticCurveTo(fx + 13 * dir, -64 + wave, fx, -61);
+    ctx.closePath();
+    ctx.fill();
+  } else if (isMiner) {
+    const chop = Math.sin(phase * 18) * 0.5;
+    drawLimb(0, -37, 6 * dir, -33, 11 * dir, -32, 3.6);
+    ctx.save();
+    ctx.translate(11 * dir, -32);
+    ctx.rotate(chop);
+    ctx.strokeStyle = "#92400e";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(0, -14); ctx.stroke();
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(-7, -13); ctx.quadraticCurveTo(0, -16, 7, -13); ctx.stroke();
+    ctx.restore();
+  } else {
+    drawLimb(0, -37, 5 * dir, -32, 10 * dir, -31, 3.8);
+
+    if (isGuard || isPolice) {
+      ctx.save();
+      ctx.shadowColor = "#38bdf8";
+      ctx.shadowBlur = 0;
+      const shX = 12 * dir;
+      const shGrad = ctx.createLinearGradient(shX - 5, -42, shX + 5, -14);
+      shGrad.addColorStop(0, "rgba(186, 230, 253, 0.85)");
+      shGrad.addColorStop(0.5, "rgba(2, 132, 199, 0.75)");
+      shGrad.addColorStop(1, "rgba(3, 105, 161, 0.9)");
+      ctx.fillStyle = shGrad;
+      ctx.strokeStyle = "#e0f2fe";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(shX - 5, -41);
+      ctx.lineTo(shX + 5, -41);
+      ctx.lineTo(shX + 6, -24);
+      ctx.lineTo(shX, -15);
+      ctx.lineTo(shX - 6, -24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (hasGun || isEnemy || isPolice || isGuard || role === "army") {
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(2 * dir, -31); ctx.lineTo(22 * dir, -31);
+      ctx.moveTo(9 * dir, -31); ctx.lineTo(8 * dir, -25.5);
+      ctx.stroke();
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(4 * dir, -31.8); ctx.lineTo(21 * dir, -31.8);
+      ctx.stroke();
+    }
+  }
+
   ctx.restore();
 }
+
+// Sync Clean Avatar UI & Touch Joystick Controls
+setInterval(() => {
+  const avBtn = document.getElementById('avatarToggleBtn');
+  const isOn = avBtn && avBtn.innerText.includes('ON');
+  document.body.classList.toggle('avatar-active', !!isOn);
+  if (!isOn) document.body.classList.remove('hud-expanded');
+  // Hide bottom bar fallback
+  document.querySelectorAll('body > div').forEach(d => {
+    if (d.innerText && d.innerText.includes('Village') && d.innerText.includes('190 Countries')) {
+      d.style.display = isOn ? 'none' : 'flex';
+    }
+  });
+}, 250);
+
+(function initAvJoystick() {
+  const zone = document.getElementById('avJoystickZone');
+  const knob = document.getElementById('avJoystickKnob');
+  if (!zone || !knob) return;
+  let active = false;
+  const maxR = 28;
+
+  const updateStick = (clientX, clientY) => {
+    const rect = zone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    if (typeof avInput !== 'undefined') {
+      avInput.left = dx < -7;
+      avInput.right = dx > 7;
+      avInput.up = dy < -7;
+      avInput.down = dy > 7;
+    }
+  };
+
+  const resetStick = () => {
+    active = false;
+    knob.style.transform = 'translate(0px, 0px)';
+    if (typeof avInput !== 'undefined') {
+      avInput.left = false;
+      avInput.right = false; avInput.up = false; avInput.down = false;
+    }
+  };
+
+  zone.addEventListener('pointerdown', e => { active = true; zone.setPointerCapture(e.pointerId); updateStick(e.clientX, e.clientY); });
+  zone.addEventListener('pointermove', e => { if (active) updateStick(e.clientX, e.clientY); });
+  zone.addEventListener('pointerup', resetStick);
+  zone.addEventListener('pointercancel', resetStick);
+})();
+
+
+window.intState = {
+  active: false, bldgName: '', px: 140, py: 260, pdir: 1, ix: 0, iy: 0,
+  npcs: [], bullets: [], cops: [], policeCalled: false, callProgress: 0, msg: '', msgTimer: 0
+};
+
+function enterBuildingOrRob() {
+  if (!avatarMode || playerAv.dead) return;
+  if (typeof buildings !== 'undefined') {
+    const nearB = buildings.find(b => Math.abs(b.x - playerAv.x) < 95 && b.type !== 'border');
+    if (nearB) { openBuildingInterior(nearB); return; }
+  }
+  robNearbyCitizen();
+}
+
+function openBuildingInterior(b) {
+  const st = window.intState;
+  st.active = true; st.bldgName = b.name; st.px = 110; st.py = 250; st.pdir = 1;
+  st.bullets = []; st.cops = []; st.policeCalled = false; st.callProgress = 0; st.vaultLooted = false; st.trainEndTime = 0; st.arrivedNotified = false;
+  st.msg = 'Walk inside & Demand Money or Shoot!'; st.msgTimer = 140;
+
+  const bName = b.name || '';
+  const isBank = bName.includes('Bank');
+  const isPolice = bName.includes('Police');
+  const isHosp = bName.includes('Hospital');
+  const isSchool = bName.includes('School');
+  const isPark = bName.includes('Park') && !bName.includes('Parking');
+  const isFactory = bName.includes('Factory');
+  const isMine = bName.includes('Mine');
+  const isFarm = bName.includes('Farm') || bName.includes('Wheat');
+  const isStation = bName.includes('Railway Station');
+  const isTrain = bName.includes('Train');
+  const isParking = bName.includes('Parking');
+
+  st.npcs = [];
+  const count = isBank ? 5 : 4;
+  for (let i = 0; i < count; i++) {
+    const isGuard = (isBank && i === 0) || isPolice || (isStation && i === 0);
+    const lbl = isBank ? (i === 0 ? 'Bank Guard' : (i === 1 ? 'Bank Manager' : 'Customer')) :
+                isHosp ? (i === 0 ? 'Doctor' : 'Patient') :
+                isPolice ? 'Police Officer' :
+                isSchool ? (i === 0 ? 'Teacher' : 'Student') :
+                isPark ? (i === 0 ? 'Park Guard' : 'Visitor') :
+                isFactory ? (i === 0 ? 'Factory Manager' : 'Worker') :
+                isMine ? (i === 0 ? 'Mine Supervisor' : 'Gold Miner') :
+                isFarm ? (i === 0 ? 'Farm Owner' : 'Farmer') :
+                isStation ? (i === 0 ? 'Station Guard' : (i === 1 ? 'Ticket Clerk' : 'Passenger')) :
+                isTrain ? (i === 0 ? 'Ticket Collector' : 'Train Passenger') :
+                isParking ? (i === 0 ? 'Parking Guard' : 'Car Owner') : 'Resident';
+    st.npcs.push({
+      x: 270 + i * 95, y: 215 + (i % 3) * 32, hp: isGuard ? 80 : 40,
+      alive: true, isGuard: isGuard, calling: false, scared: false,
+      roleLabel: lbl,
+      color: isGuard ? '#38bdf8' : ['#facc15', '#a855f7', '#4ade80', '#f97316'][i % 4]
+    });
+  }
+  document.getElementById('interiorScreen').style.display = 'flex';
+  document.getElementById('intTitle').innerText = '🚪 INSIDE: ' + bName.toUpperCase();
+  document.getElementById('intAlert').style.display = 'none';
+}
+
+function exitBuildingInterior() {
+  window.intState.active = false;
+  document.getElementById('interiorScreen').style.display = 'none';
+  if (window.intState.policeCalled && window.gtaState) {
+    window.gtaState.wanted = Math.min(5, Math.max(2, window.gtaState.wanted + 2));
+    window.gtaState.wantedTimer = 800;
+  }
+}
+
+
+function boardTrainFromStation() {
+  if (typeof openBuildingInterior === 'function') {
+    openBuildingInterior({ name: 'Express Train Coach', type: 'train' });
+    window.intState.trainEndTime = Date.now() + 20000;
+    window.intState.msg = '🚆 Express Train Departed! Next stop in 20 seconds...';
+    window.intState.msgTimer = 180;
+  }
+}
+
+function tryExitBuildingInterior() {
+  const st = window.intState;
+  if (st && st.bldgName && st.bldgName.includes('Train') && st.trainEndTime && Date.now() < st.trainEndTime) {
+    const rem = Math.ceil((st.trainEndTime - Date.now()) / 1000);
+    st.msg = '⚠️ Train is moving fast! Wait ' + rem + 's for station stop!';
+    st.msgTimer = 90;
+    return;
+  }
+  exitBuildingInterior();
+}
+
+function interiorDemandMoney() {
+  const st = window.intState;
+  if (!st.active || playerAv.dead) return;
+  const target = st.npcs.find(n => n.alive && Math.abs(n.x - st.px) < 130);
+  if (!target) { st.msg = 'Move closer to someone to demand money!'; st.msgTimer = 90; return; }
+  if (target.isGuard) {
+    st.msg = target.roleLabel + ': "NEVER! DROP YOUR WEAPON!"'; st.msgTimer = 120; st.policeCalled = true; return;
+  }
+  if (Math.random() < 0.62) {
+    const loot = st.bldgName.includes('Bank') ? (600 + Math.floor(Math.random() * 900)) : (150 + Math.floor(Math.random() * 350));
+    if (typeof treasury !== 'undefined') treasury += loot;
+    target.scared = true;
+    st.msg = target.roleLabel + ': "Take $' + loot + '! Please spare me!"'; st.msgTimer = 140;
+    const witness = st.npcs.find(n => n.alive && n !== target && !n.scared);
+    if (witness) witness.calling = true;
+  } else {
+    st.msg = target.roleLabel + ': "I have NO money! Help! Police!"'; st.msgTimer = 130; target.calling = true;
+  }
+}
+
+function interiorShootGun() {
+  const st = window.intState;
+  if (!st.active || playerAv.dead) return;
+  if (typeof playBoom === 'function') playBoom(340, 0.09);
+  st.bullets.push({ x: st.px + st.pdir * 18, y: st.py - 28, vx: st.pdir * 14, fromCop: false });
+  const witness = st.npcs.find(n => n.alive && !n.isGuard);
+  if (witness) witness.calling = true;
+}
+
+
+function bribePolice() {
+  const gs = window.gtaState;
+  const st = window.intState;
+  if (typeof treasury !== 'undefined' && treasury >= 300) {
+    treasury -= 300;
+    if (gs) { gs.wanted = 0; gs.wantedTimer = 0; gs.chasePolice = []; }
+    if (st) { st.cops = []; st.policeCalled = false; st.msg = '💸 Police Bribed (-$300)! Case Closed!'; st.msgTimer = 110; }
+    
+    if (window.gtaState && window.gtaState.wanted > 0 && window.gtaState.chasePolice.length > 0 && typeof playerAv !== 'undefined') {
+      const closestCop = Math.min(...window.gtaState.chasePolice.map(c => Math.abs(c.x - playerAv.x)));
+      if (closestCop > 480) {
+        window.gtaState.chasePolice = [];
+        window.gtaState.wanted = Math.max(0, window.gtaState.wanted - 1);
+        if (typeof showGtaFloatingText === 'function') showGtaFloatingText(playerAv.x, '🏃 Escaped Police!', '#38bdf8');
+      }
+    }
+
+    const sb = document.getElementById('surrenderBanner');
+    if (sb) sb.style.display = 'none';
+    if (typeof showGtaFloatingText === 'function') showGtaFloatingText(playerAv.x, '💸 Police Bribed (-$300)!', '#4ade80');
+  } else {
+    if (typeof showGtaFloatingText === 'function') showGtaFloatingText(playerAv.x, 'Need $300 to Bribe!', '#ef4444');
+  }
+}
+
+function surrenderToPolice() {
+  const st = window.intState;
+  const gs = window.gtaState;
+  const fine = Math.min(typeof treasury !== 'undefined' ? treasury : 0, 500 * Math.max(1, gs ? gs.wanted : 1));
+  if (typeof treasury !== 'undefined') treasury = Math.max(0, treasury - fine);
+  if (gs) { gs.wanted = 0; gs.chasePolice = []; }
+  st.cops = []; st.policeCalled = false;
+  document.getElementById('surrenderBanner').style.display = 'none';
+  if (st.active) exitBuildingInterior();
+  showGtaFloatingText(playerAv.x, '🚔 Arrested & Released! Fine: -$' + fine, '#facc15');
+}
+
+(function initIntJoy() {
+  const zone = document.getElementById('intJoyZone');
+  const knob = document.getElementById('intJoyKnob');
+  if (!zone || !knob) return;
+  let drag = false;
+  const upd = (cx, cy) => {
+    const r = zone.getBoundingClientRect();
+    let dx = cx - (r.left + r.width/2);
+    let dy = cy - (r.top + r.height/2);
+    const d = Math.hypot(dx, dy);
+    if (d > 26) { dx = (dx/d)*26; dy = (dy/d)*26; }
+    knob.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+    window.intState.ix = Math.abs(dx) > 6 ? dx / 26 : 0;
+    window.intState.iy = Math.abs(dy) > 6 ? dy / 26 : 0;
+    if (dx < -6) window.intState.pdir = -1;
+    if (dx > 6) window.intState.pdir = 1;
+  };
+  const rst = () => { drag = false; knob.style.transform = 'translate(0,0)'; window.intState.ix = 0; window.intState.iy = 0; };
+  zone.addEventListener('pointerdown', e => { drag = true; zone.setPointerCapture(e.pointerId); upd(e.clientX, e.clientY); });
+  zone.addEventListener('pointermove', e => { if (drag) upd(e.clientX, e.clientY); });
+  zone.addEventListener('pointerup', rst);
+  zone.addEventListener('pointercancel', rst);
+})();
+
+
+function renderBuildingInterior() {
+  const st = window.intState;
+  if (!st || !st.active) return;
+  const ic = document.getElementById('interiorCanvas');
+  if (!ic) return;
+  ic.width = window.innerWidth;
+  ic.height = window.innerHeight;
+  const ictx = ic.getContext('2d');
+  const wallY = ic.height * 0.55;
+  const bName = st.bldgName || '';
+
+  const isParkRoom = bName.includes('Park') && !bName.includes('Parking');
+  const isFarmRoom = bName.includes('Farm') || bName.includes('Wheat');
+  const isMineRoom = bName.includes('Mine');
+  const isFactoryRoom = bName.includes('Factory');
+  const isBankRoom = bName.includes('Bank');
+  const isSchoolRoom = bName.includes('School');
+  const isHospRoom = bName.includes('Hospital');
+  const isPoliceRoom = bName.includes('Police');
+  const isStationRoom = bName.includes('Railway Station');
+  const isTrainRoom = bName.includes('Train');
+  const isParkingRoom = bName.includes('Parking');
+
+  const btBtn = document.getElementById('intBoardTrainBtn');
+  if (btBtn) {
+    btBtn.style.display = bName.includes('Railway Station') ? 'inline-block' : 'none';
+  }
+  const exBtn = document.getElementById('intExitBtn');
+  if (isTrainRoom) {
+    const remMs = (st.trainEndTime || 0) - Date.now();
+    if (remMs > 0) {
+      if (exBtn) {
+        exBtn.innerText = '🚆 Moving (' + Math.ceil(remMs / 1000) + 's)';
+        exBtn.style.background = '#475569';
+        exBtn.style.borderColor = '#94a3b8';
+      }
+      if (typeof playerAv !== 'undefined' && !playerAv.dead) {
+        playerAv.x += 2.4;
+        if (playerAv.x > 2200) playerAv.x = 280;
+        if (typeof cameraX !== 'undefined' && typeof canvas !== 'undefined') {
+          cameraX = Math.max(0, playerAv.x - canvas.width / 2);
+        }
+      }
+    } else {
+      if (exBtn) {
+        exBtn.innerText = '🚪 Exit Train (Stopped)';
+        exBtn.style.background = '#16a34a';
+        exBtn.style.borderColor = '#86efac';
+      }
+      if (!st.arrivedNotified) {
+        st.arrivedNotified = true;
+        st.msg = '🚉 Train Arrived at Station! You can Exit now!';
+        st.msgTimer = 180;
+      }
+    }
+  } else if (exBtn) {
+    exBtn.innerText = '🚪 Exit Door';
+    exBtn.style.background = '#ef4444';
+    exBtn.style.borderColor = '#fca5a5';
+  }
+
+
+  ictx.fillStyle = (isParkRoom || isFarmRoom) ? '#0284c7' : (isMineRoom ? '#090d16' : (isBankRoom || isSchoolRoom || isHospRoom ? '#1e293b' : '#1c1917'));
+  ictx.fillRect(0, 0, ic.width, wallY);
+
+  const floorGrad = ictx.createLinearGradient(0, wallY, 0, ic.height);
+  if (isParkRoom) {
+    floorGrad.addColorStop(0, '#22c55e'); floorGrad.addColorStop(1, '#14532d');
+  } else if (isFarmRoom) {
+    floorGrad.addColorStop(0, '#eab308'); floorGrad.addColorStop(1, '#713f12');
+  } else if (isMineRoom) {
+    floorGrad.addColorStop(0, '#292524'); floorGrad.addColorStop(1, '#0c0a09');
+  } else {
+    floorGrad.addColorStop(0, '#334155'); floorGrad.addColorStop(1, '#0f172a');
+  }
+  ictx.fillStyle = floorGrad;
+  ictx.fillRect(0, wallY, ic.width, ic.height - wallY);
+
+  if (isParkRoom) {
+    for (let tx = 140; tx < ic.width - 100; tx += 190) {
+      ictx.fillStyle = '#78350f'; ictx.fillRect(tx - 6, wallY - 55, 12, 55);
+      ictx.fillStyle = '#16a34a'; ictx.beginPath(); ictx.arc(tx, wallY - 70, 34, 0, Math.PI*2); ictx.fill();
+    }
+    ictx.fillStyle = '#38bdf8'; ictx.beginPath(); ictx.ellipse(ic.width/2, wallY + 45, 55, 16, 0, 0, Math.PI*2); ictx.fill();
+  } else if (isFarmRoom) {
+    ictx.fillStyle = '#991b1b'; ictx.fillRect(100, wallY - 75, 95, 75);
+    ictx.fillStyle = '#fef08a'; ictx.fillRect(132, wallY - 40, 30, 40);
+    for (let wx = 220; wx < ic.width - 70; wx += 24) {
+      ictx.strokeStyle = '#facc15'; ictx.lineWidth = 3;
+      ictx.beginPath(); ictx.moveTo(wx, wallY + 45); ictx.lineTo(wx + 4, wallY + 12); ictx.stroke();
+      ictx.fillStyle = '#fde047'; ictx.beginPath(); ictx.ellipse(wx + 4, wallY + 10, 3, 6, 0.2, 0, Math.PI*2); ictx.fill();
+    }
+  } else if (isMineRoom) {
+    ictx.strokeStyle = '#78350f'; ictx.lineWidth = 8;
+    ictx.beginPath(); ictx.moveTo(120, wallY); ictx.lineTo(120, wallY - 105); ictx.lineTo(ic.width - 120, wallY - 105); ictx.lineTo(ic.width - 120, wallY); ictx.stroke();
+    for (let gx = 180; gx < ic.width - 140; gx += 130) {
+      ictx.fillStyle = '#44403c'; ictx.beginPath(); ictx.arc(gx, wallY - 18, 26, Math.PI, 0); ictx.fill();
+      ictx.fillStyle = '#facc15'; ictx.beginPath(); ictx.arc(gx - 6, wallY - 12, 4, 0, Math.PI*2); ictx.arc(gx + 8, wallY - 8, 3.5, 0, Math.PI*2); ictx.fill();
+    }
+  } else if (isFactoryRoom) {
+    for (let mx = 180; mx < ic.width - 160; mx += 170) {
+      ictx.fillStyle = '#475569'; ictx.strokeStyle = '#f97316'; ictx.lineWidth = 2;
+      ictx.fillRect(mx, wallY - 70, 75, 70); ictx.strokeRect(mx, wallY - 70, 75, 70);
+      ictx.fillStyle = '#facc15'; ictx.fillRect(mx + 12, wallY - 52, 24, 14);
+    }
+    ictx.fillStyle = '#b45309'; ictx.fillRect(ic.width - 130, wallY - 34, 42, 34);
+  } else if (isBankRoom) {
+    ictx.fillStyle = '#475569'; ictx.strokeStyle = '#38bdf8'; ictx.lineWidth = 3;
+    ictx.fillRect(ic.width - 150, wallY - 95, 95, 95); ictx.strokeRect(ic.width - 150, wallY - 95, 95, 95);
+    ictx.beginPath(); ictx.arc(ic.width - 102, wallY - 48, 26, 0, Math.PI*2); ictx.stroke();
+    ictx.fillStyle = '#facc15'; ictx.font = 'bold 13px sans-serif'; ictx.fillText('VAULT', ic.width - 122, wallY - 102);
+    ictx.fillStyle = '#78350f'; ictx.fillRect(220, wallY - 32, 260, 32);
+    ictx.fillStyle = '#38bdf8'; ictx.fillRect(220, wallY - 58, 260, 4);
+  } else if (isSchoolRoom) {
+    ictx.fillStyle = '#064e3b'; ictx.strokeStyle = '#d97706'; ictx.lineWidth = 4;
+    ictx.fillRect(190, wallY - 95, 180, 58); ictx.strokeRect(190, wallY - 95, 180, 58);
+    ictx.fillStyle = '#f8fafc'; ictx.font = 'bold 12px sans-serif'; ictx.fillText('A B C  1 2 3', 245, wallY - 62);
+    for (let dx = 220; dx <= 460; dx += 110) { ictx.fillStyle = '#92400e'; ictx.fillRect(dx, wallY - 22, 55, 22); }
+  } else if (isHospRoom) {
+    ictx.fillStyle = '#ef4444'; ictx.fillRect(ic.width/2 - 8, wallY - 90, 16, 48); ictx.fillRect(ic.width/2 - 24, wallY - 74, 48, 16);
+    for (let bx = 220; bx <= 460; bx += 120) { ictx.fillStyle = '#e2e8f0'; ictx.fillRect(bx, wallY - 22, 65, 22); }
+  } else if (isPoliceRoom) {
+    ictx.strokeStyle = '#94a3b8'; ictx.lineWidth = 3;
+    ictx.strokeRect(ic.width - 180, wallY - 95, 110, 95);
+    for (let bx = ic.width - 165; bx < ic.width - 75; bx += 16) {
+      ictx.beginPath(); ictx.moveTo(bx, wallY - 95); ictx.lineTo(bx, wallY); ictx.stroke();
+    }
+  } else if (isStationRoom) {
+    // Railway Station Ticket Booth, Clock & Platform Benches
+    ictx.fillStyle = '#0f172a'; ictx.strokeStyle = '#38bdf8'; ictx.lineWidth = 2;
+    ictx.fillRect(150, wallY - 85, 130, 85); ictx.strokeRect(150, wallY - 85, 130, 85);
+    ictx.fillStyle = '#38bdf8'; ictx.fillRect(175, wallY - 65, 80, 32);
+    ictx.fillStyle = '#facc15'; ictx.font = 'bold 11px sans-serif'; ictx.fillText('TICKETS', 190, wallY - 72);
+    ictx.fillStyle = '#78350f'; ictx.fillRect(360, wallY - 18, 95, 18); ictx.fillRect(500, wallY - 18, 95, 18);
+  } else if (isTrainRoom) {
+    // Express Train Coach with Scrolling Scenery Windows & Passenger Seats!
+    const isTrainMoving = !st.trainEndTime || Date.now() < st.trainEndTime;
+    const scroll = isTrainMoving ? ((Date.now() * 0.25) % 240) : 60;
+    for (let wx = 90; wx < ic.width - 110; wx += 150) {
+      ictx.fillStyle = '#0284c7'; ictx.fillRect(wx, wallY - 90, 105, 48);
+      // Moving mountains & trees outside train window
+      ictx.fillStyle = '#1e293b';
+      const mx = wx + 105 - ((scroll + wx) % 105);
+      ictx.beginPath(); ictx.moveTo(wx, wallY - 42); ictx.lineTo(mx, wallY - 78); ictx.lineTo(wx + 105, wallY - 42); ictx.fill();
+      ictx.strokeStyle = '#94a3b8'; ictx.lineWidth = 3; ictx.strokeRect(wx, wallY - 90, 105, 48);
+      // Train Seats below window
+      ictx.fillStyle = '#1d4ed8'; ictx.fillRect(wx + 10, wallY - 24, 34, 24); ictx.fillRect(wx + 60, wallY - 24, 34, 24);
+    }
+  } else if (isParkingRoom) {
+    // Covered Parking Garage Bays with Parked Luxury Cars & Sports Bikes
+    ictx.strokeStyle = '#facc15'; ictx.lineWidth = 2; ictx.setLineDash([10, 8]);
+    for (let px = 140; px < ic.width - 100; px += 160) {
+      ictx.beginPath(); ictx.moveTo(px, wallY + 5); ictx.lineTo(px - 25, ic.height - 20); ictx.stroke();
+    }
+    ictx.setLineDash([]);
+    // Parked Supercar & Bike inside Garage
+    ictx.fillStyle = '#ef4444'; ictx.beginPath(); ictx.roundRect(210, wallY - 26, 75, 22, 6); ictx.fill();
+    ictx.fillStyle = '#38bdf8'; ictx.beginPath(); ictx.roundRect(410, wallY - 26, 75, 22, 6); ictx.fill();
+    ictx.fillStyle = '#facc15'; ictx.beginPath(); ictx.roundRect(570, wallY - 18, 42, 14, 4); ictx.fill();
+  } else {
+    ictx.fillStyle = '#020617'; ictx.strokeStyle = '#38bdf8'; ictx.lineWidth = 2;
+    ictx.fillRect(180, wallY - 85, 80, 45); ictx.strokeRect(180, wallY - 85, 80, 45);
+    ictx.fillStyle = '#b91c1c'; ictx.fillRect(320, wallY - 28, 95, 28);
+  }
+  st.px = Math.max(50, Math.min(ic.width - 50, st.px + st.ix * 4.2));
+  st.py = Math.max(wallY + 12, Math.min(ic.height - 45, st.py + st.iy * 3.2));
+
+  const drawIntChar = (x, y, col, label, hasWeapon, isDead) => {
+    ictx.save(); ictx.translate(x, y);
+    if (isDead) {
+      ictx.rotate(Math.PI / 2);
+      ictx.fillStyle = '#ef4444'; ictx.beginPath(); ictx.ellipse(0, 0, 18, 5, 0, 0, Math.PI*2); ictx.fill();
+    }
+    ictx.strokeStyle = '#e0f2fe'; ictx.lineWidth = 5.5; ictx.lineCap = 'round';
+    ictx.beginPath(); ictx.moveTo(-4, -20); ictx.lineTo(-7, 0); ictx.moveTo(4, -20); ictx.lineTo(7, 0); ictx.stroke();
+    ictx.strokeStyle = col; ictx.lineWidth = 3.2;
+    ictx.beginPath(); ictx.moveTo(-4, -20); ictx.lineTo(-7, 0); ictx.moveTo(4, -20); ictx.lineTo(7, 0); ictx.stroke();
+
+    ictx.fillStyle = col; ictx.strokeStyle = '#e0f2fe'; ictx.lineWidth = 1.4;
+    ictx.fillRect(-8, -42, 16, 22); ictx.strokeRect(-8, -42, 16, 22);
+    ictx.beginPath(); ictx.arc(0, -50, 7.5, 0, Math.PI*2); ictx.fill(); ictx.stroke();
+
+    if (hasWeapon && !isDead) {
+      ictx.strokeStyle = '#cbd5e1'; ictx.lineWidth = 3.2;
+      ictx.beginPath(); ictx.moveTo(0, -32); ictx.lineTo(20, -32); ictx.stroke();
+    }
+    if (label && !isDead) {
+      ictx.fillStyle = '#f8fafc'; ictx.font = 'bold 11px sans-serif'; ictx.textAlign = 'center';
+      ictx.fillText(label, 0, -64);
+    }
+    ictx.restore();
+  };
+
+  (st.npcs || []).forEach(n => {
+    const lbl = n.calling ? '📞 CALLING POLICE!' : (n.scared ? '🙌 Hands Up!' : n.roleLabel);
+    drawIntChar(n.x, n.y, n.color, lbl, n.isGuard, !n.alive);
+    if (n.alive && n.calling && !st.policeCalled) {
+      st.callProgress += 0.6;
+      const ia = document.getElementById('intAlert');
+      if (ia) ia.style.display = 'block';
+      if (st.callProgress >= 100) {
+        st.policeCalled = true;
+        st.msg = '🚨 POLICE ARRIVED INSIDE! FIGHT, BRIBE OR SURRENDER!'; st.msgTimer = 180;
+        st.cops.push({ x: 70, y: wallY + 35, hp: 75 }, { x: 95, y: wallY + 75, hp: 75 });
+      }
+    }
+    if (n.alive && n.isGuard && st.policeCalled && Math.random() < 0.03) {
+      st.bullets.push({ x: n.x - 15, y: n.y - 30, vx: Math.sign(st.px - n.x) * 11, fromCop: true });
+    }
+  });
+
+  if (st.cops && st.cops.length > 0 && !playerAv.dead) {
+    st.cops.forEach(cop => {
+      const dx = st.px - cop.x; const dy = st.py - cop.y;
+      if (Math.hypot(dx, dy) > 95) { cop.x += Math.sign(dx) * 2.2; cop.y += Math.sign(dy) * 1.5; }
+      drawIntChar(cop.x, cop.y, '#38bdf8', '👮 POLICE', true, false);
+      if (Math.random() < 0.035) st.bullets.push({ x: cop.x, y: cop.y - 30, vx: Math.sign(dx) * 12, fromCop: true });
+    });
+  }
+
+  drawIntChar(st.px, st.py, '#0284c7', playerAv.name + ' (HP:' + Math.ceil(playerAv.hp) + ')', true, playerAv.dead);
+
+  for (let bi = st.bullets.length - 1; bi >= 0; bi--) {
+    const b = st.bullets[bi]; b.x += b.vx;
+    ictx.strokeStyle = b.fromCop ? '#38bdf8' : '#fde047'; ictx.lineWidth = 3;
+    ictx.beginPath(); ictx.moveTo(b.x, b.y); ictx.lineTo(b.x - b.vx, b.y); ictx.stroke();
+    if (b.fromCop) {
+      if (Math.abs(b.x - st.px) < 16 && Math.abs(b.y - (st.py - 28)) < 25) {
+        playerAv.hp -= 12; st.bullets.splice(bi, 1);
+        if (playerAv.hp <= 0) { exitBuildingInterior(); killAvatar('Killed in Police Encounter inside ' + bName); }
+        continue;
+      }
+    } else {
+      let hit = false;
+      st.npcs.forEach(n => {
+        if (!hit && n.alive && Math.abs(b.x - n.x) < 18 && Math.abs(b.y - (n.y - 28)) < 28) {
+          n.hp -= 40;
+          if (n.hp <= 0) {
+            n.alive = false; n.calling = false;
+            const loot = 100 + Math.floor(Math.random() * 250);
+            if (typeof treasury !== 'undefined') treasury += loot;
+            st.msg = '💀 Killed ' + n.roleLabel + '! +$' + loot; st.msgTimer = 100;
+          }
+          hit = true;
+        }
+      });
+      for (let ci = st.cops.length - 1; ci >= 0; ci--) {
+        const cop = st.cops[ci];
+        if (!hit && Math.abs(b.x - cop.x) < 18 && Math.abs(b.y - (cop.y - 28)) < 28) {
+          cop.hp -= 35;
+          if (cop.hp <= 0) { st.cops.splice(ci, 1); if (typeof treasury !== 'undefined') treasury += 200; st.msg = '💥 Police Officer Down! +$200'; st.msgTimer = 100; }
+          hit = true;
+        }
+      }
+      if (hit) { st.bullets.splice(bi, 1); continue; }
+    }
+    if (b.x < 0 || b.x > ic.width) st.bullets.splice(bi, 1);
+  }
+
+  if (st.msgTimer > 0) {
+    st.msgTimer--;
+    ictx.fillStyle = 'rgba(15,23,42,0.88)'; ictx.fillRect(ic.width/2 - 195, 118, 390, 30);
+    ictx.fillStyle = '#fde047'; ictx.font = 'bold 13px sans-serif'; ictx.textAlign = 'center';
+    ictx.fillText(st.msg, ic.width/2, 138);
+  }
+}
+
+(function startInteriorLoop() {
+  function tick() {
+    const cabOpen = document.getElementById('vehicleCabinScreen') && document.getElementById('vehicleCabinScreen').style.display === 'flex';
+    if ((window.intState && window.intState.active) || cabOpen) {
+      if (window.intState && window.intState.active && typeof renderBuildingInterior === 'function') renderBuildingInterior();
+      renderBuildingInterior();
+      const mb = document.getElementById('avMenuToggle');
+      if (mb) mb.style.display = 'none';
+    } else {
+      const mb = document.getElementById('avMenuToggle');
+      if (mb && document.body.classList.contains('avatar-active')) mb.style.display = 'block';
+    }
+    
+    const cabSc = document.getElementById('vehicleCabinScreen');
+    if (cabSc && cabSc.style.display === 'flex' && window.gtaState && window.gtaState.drivingVehicle) {
+      const cc = document.getElementById('cabinCanvas');
+      if (cc) {
+        cc.width = window.innerWidth; cc.height = window.innerHeight;
+        const cctx = cc.getContext('2d');
+        const vType = window.gtaState.drivingVehicle.type;
+        const isDriving = (window.cabSteer !== 0) || (typeof avInput !== 'undefined' && (avInput.left || avInput.right));
+        if (isDriving && typeof playerAv !== 'undefined' && !playerAv.dead) {
+          const drvSpd = vType === 'bike' ? 8.5 : (vType === 'bus' ? 5.5 : 7.5);
+          if (window.cabSteer < 0 || (typeof avInput !== 'undefined' && avInput.left)) { playerAv.x = Math.max(120, playerAv.x - drvSpd); playerAv.dir = -1; }
+          if (window.cabSteer > 0 || (typeof avInput !== 'undefined' && avInput.right)) { playerAv.x = Math.min(2450, playerAv.x + drvSpd); playerAv.dir = 1; }
+          window.gtaState.drivingVehicle.x = playerAv.x;
+          window.gtaState.drivingVehicle.dir = playerAv.dir;
+          if (typeof cameraX !== 'undefined') cameraX = Math.max(0, playerAv.x - cc.width / 2);
+        }
+        const curSpd = isDriving ? (vType === 'bike' ? 145 : (vType === 'bus' ? 85 : 125)) : 0;
+        const pxPos = typeof playerAv !== 'undefined' ? Math.round(playerAv.x) : 0;
+        const horY = cc.height * 0.56;
+
+        // 1. Sky & 2.5D Mountains in Windshield
+        const skyG = cctx.createLinearGradient(0, 0, 0, horY);
+        skyG.addColorStop(0, '#0369a1'); skyG.addColorStop(1, '#38bdf8');
+        cctx.fillStyle = skyG; cctx.fillRect(0, 0, cc.width, horY);
+
+        for (let m = -1; m < 6; m++) {
+          const mx = m * 260 - ((pxPos * 0.25) % 260);
+          cctx.fillStyle = '#1e293b';
+          cctx.beginPath(); cctx.moveTo(mx, horY); cctx.lineTo(mx + 130, horY - 125); cctx.lineTo(mx + 260, horY); cctx.fill();
+        }
+
+        // Passing Buildings & Trees on Side of Road
+        if (typeof buildings !== 'undefined') {
+          buildings.forEach(b => {
+            if (b.type === 'border') return;
+            const relX = (b.x - pxPos) * 1.4 + cc.width / 2;
+            if (relX > -150 && relX < cc.width + 150) {
+              cctx.fillStyle = b.color || '#334155';
+              cctx.fillRect(relX - 45, horY - 68, 90, 68);
+              cctx.fillStyle = '#fde047';
+              cctx.fillRect(relX - 28, horY - 52, 16, 16);
+              cctx.fillRect(relX + 12, horY - 52, 16, 16);
+            }
+          });
+        }
+
+        // 2. Perspective Highway & Moving Lanes
+        cctx.fillStyle = '#0f172a'; cctx.fillRect(0, horY, cc.width, cc.height - horY);
+        const laneOff = isDriving ? ((Date.now() * 0.55) % 70) : 0;
+        cctx.strokeStyle = '#facc15'; cctx.lineWidth = 5; cctx.setLineDash([34, 36]);
+        cctx.beginPath(); cctx.moveTo(cc.width/2, horY + laneOff); cctx.lineTo(cc.width/2, cc.height); cctx.stroke(); cctx.setLineDash([]);
+
+        // 3. Vehicle Interior: Sports Bike Handlebar OR Car/Bus Cockpit Dashboard
+        if (vType === 'bike') {
+          // Sports Bike Handlebar & Digital Cluster
+          cctx.strokeStyle = '#334155'; cctx.lineWidth = 10; cctx.lineCap = 'round';
+          cctx.beginPath(); cctx.moveTo(cc.width * 0.25, cc.height * 0.78); cctx.lineTo(cc.width * 0.5, cc.height * 0.72); cctx.lineTo(cc.width * 0.75, cc.height * 0.78); cctx.stroke();
+          cctx.fillStyle = '#090d16'; cctx.strokeStyle = '#38bdf8'; cctx.lineWidth = 2.5;
+          cctx.beginPath(); cctx.roundRect(cc.width * 0.42, cc.height * 0.65, cc.width * 0.16, 48, 10); cctx.fill(); cctx.stroke();
+          cctx.fillStyle = '#4ade80'; cctx.font = 'bold 15px sans-serif'; cctx.textAlign = 'center';
+          cctx.fillText(curSpd + ' KM/H', cc.width * 0.5, cc.height * 0.65 + 30);
+        } else {
+          // Car / Bus Windshield Frame & Cockpit Dashboard
+          cctx.strokeStyle = '#090d16'; cctx.lineWidth = 14;
+          cctx.beginPath(); cctx.moveTo(0, cc.height * 0.68); cctx.lineTo(45, 0); cctx.moveTo(cc.width, cc.height * 0.68); cctx.lineTo(cc.width - 45, 0); cctx.stroke();
+
+          cctx.fillStyle = '#090d16'; cctx.fillRect(0, cc.height * 0.68, cc.width, cc.height * 0.32);
+          cctx.strokeStyle = '#38bdf8'; cctx.lineWidth = 3;
+          cctx.beginPath(); cctx.moveTo(0, cc.height * 0.68); cctx.lineTo(cc.width, cc.height * 0.68); cctx.stroke();
+
+          // Steering Wheel + Driver Hands
+          const swX = cc.width * 0.32, swY = cc.height * 0.83;
+          const steerAngle = window.cabSteer !== 0 ? (window.cabSteer * 0.4) : 0;
+          cctx.save(); cctx.translate(swX, swY); cctx.rotate(steerAngle); cctx.translate(-swX, -swY);
+          cctx.strokeStyle = '#64748b'; cctx.lineWidth = 9;
+          cctx.beginPath(); cctx.arc(swX, swY, 48, 0, Math.PI*2); cctx.stroke();
+          cctx.beginPath(); cctx.moveTo(swX - 48, swY); cctx.lineTo(swX + 48, swY); cctx.moveTo(swX, swY); cctx.lineTo(swX, swY + 48); cctx.stroke();
+          // Glowing Blue Driver Gloves on Steering Wheel
+          cctx.fillStyle = '#0284c7'; cctx.strokeStyle = '#bae6fd'; cctx.lineWidth = 2;
+          cctx.beginPath(); cctx.arc(swX - 44, swY - 12, 9, 0, Math.PI*2); cctx.fill(); cctx.stroke();
+          cctx.beginPath(); cctx.arc(swX + 44, swY - 12, 9, 0, Math.PI*2); cctx.fill(); cctx.stroke();
+          cctx.restore();
+
+          // Digital Speedometer Gauge
+          cctx.fillStyle = '#0f172a'; cctx.strokeStyle = '#38bdf8'; cctx.lineWidth = 2.5;
+          cctx.beginPath(); cctx.arc(cc.width * 0.52, cc.height * 0.81, 38, 0, Math.PI*2); cctx.fill(); cctx.stroke();
+          cctx.fillStyle = '#4ade80'; cctx.font = 'bold 14px sans-serif'; cctx.textAlign = 'center';
+          cctx.fillText(curSpd + ' KM/H', cc.width * 0.52, cc.height * 0.82);
+        }
+
+        // 4. Location Landmark Banner
+        let nearLandmark = 'City Highway';
+        if (typeof buildings !== 'undefined') {
+          const nb = buildings.find(b => Math.abs(b.x - pxPos) < 150);
+          if (nb) nearLandmark = nb.name;
+        }
+        cctx.fillStyle = 'rgba(15,23,42,0.85)';
+        cctx.fillRect(cc.width/2 - 150, 52, 300, 26);
+        cctx.fillStyle = '#fde047'; cctx.font = 'bold 12px sans-serif'; cctx.textAlign = 'center';
+        cctx.fillText('📍 ' + pxPos + 'm | Passing: ' + nearLandmark, cc.width/2, 69);
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+
+
+(function initStationAndParking() {
+  setTimeout(() => {
+    if (typeof buildings !== 'undefined') {
+      if (!buildings.some(b => b.name.includes('Railway Station'))) {
+        buildings.push({ territory: 'home', name: 'Central Railway Station', x: 2095, w: 165, h: 82, color: '#0369a1', type: 'station' });
+      }
+      if (!buildings.some(b => b.name.includes('Parking Lot'))) {
+        buildings.push({ territory: 'home', name: 'City Parking Lot', x: 1740, w: 165, h: 68, color: '#334155', type: 'parking' });
+      }
+    }
+    if (window.gtaState && window.gtaState.extraVehicles) {
+      const parked = [
+        { type: 'bike', x: 1655, dir: 1, speed: 0, parked: true, color: '#ef4444' },
+        { type: 'bike', x: 1685, dir: 1, speed: 0, parked: true, color: '#22c55e' },
+        { type: 'car',  x: 1725, dir: 1, speed: 0, parked: true, color: '#38bdf8' },
+        { type: 'car',  x: 1770, dir: -1, speed: 0, parked: true, color: '#facc15' }
+      ];
+      parked.forEach(pv => {
+        if (!window.gtaState.extraVehicles.some(ev => Math.abs(ev.x - pv.x) < 15)) {
+          window.gtaState.extraVehicles.push(pv);
+        }
+      });
+    }
+  }, 600);
+})();
+
+function openVehicleCabin() {
+  const gs = window.gtaState;
+  if (!gs || !gs.drivingVehicle) return;
+  document.getElementById('vehicleCabinScreen').style.display = 'flex';
+  document.getElementById('cabinTitle').innerText = '🚘 INSIDE ' + gs.drivingVehicle.type.toUpperCase() + ' CABIN';
+}
+
+
+(function fixParkingAndHomes() {
+  setInterval(() => {
+    if (typeof buildings !== 'undefined') {
+      buildings.forEach(b => {
+        if (b.name && b.name.includes('Citizen Home') && b.x > 1610 && b.x < 1860) {
+          b.x = 1360; // Move conflicting Citizen Home #4 away from Parking Lot!
+        }
+      });
+    }
+    if (window.gtaState && window.gtaState.extraVehicles && !window.gtaState._parkingFixed) {
+      window.gtaState._parkingFixed = true;
+      window.gtaState.extraVehicles = window.gtaState.extraVehicles.filter(v => !v.parked);
+      window.gtaState.extraVehicles.push(
+        { type: 'bike', x: 1680, depthY: 6, dir: 1, speed: 0, parked: true, color: '#ef4444' },
+        { type: 'bike', x: 1712, depthY: 6, dir: 1, speed: 0, parked: true, color: '#22c55e' },
+        { type: 'car',  x: 1752, depthY: 8, dir: 1, speed: 0, parked: true, color: '#38bdf8' },
+        { type: 'car',  x: 1805, depthY: 8, dir: -1, speed: 0, parked: true, color: '#facc15' }
+      );
+    }
+  }, 500);
+})();
+
+
+// ==========================================
+// DIRECT LIVE RENDERER FOR TRAIN, PARKING LOT VEHICLES & BUS
+// ==========================================
+(function attachLiveTransitAndVehicles() {
+  const initInterval = setInterval(() => {
+    const mainC = document.querySelector('canvas#gameCanvas') || document.querySelector('canvas');
+    if (!mainC || typeof window.gtaState === 'undefined' || typeof playerAv === 'undefined') return;
+    clearInterval(initInterval);
+
+    // Ensure parked vehicles & moving bus are always populated
+    window.gtaState.extraVehicles = [
+      { type: 'bike', x: 1685, depthY: 6,  dir: 1,  speed: 0,   parked: true,  color: '#ef4444' },
+      { type: 'bike', x: 1715, depthY: 6,  dir: 1,  speed: 0,   parked: true,  color: '#22c55e' },
+      { type: 'car',  x: 1755, depthY: 8,  dir: 1,  speed: 0,   parked: true,  color: '#38bdf8' },
+      { type: 'car',  x: 1805, depthY: 8,  dir: -1, speed: 0,   parked: true,  color: '#facc15' },
+      { type: 'bus',  x: 1520, depthY: 26, dir: 1,  speed: 1.9, parked: false, color: '#eab308' },
+      { type: 'car',  x: 1960, depthY: 22, dir: -1, speed: 2.5, parked: false, color: '#a855f7' }
+    ];
+
+    if (!window.transitState) {
+      window.transitState = { stationX: 2095, busStopX: 1580, trainX: 2050, trainSpeed: 5.5, trainStopTimer: 180, ridingTrain: false };
+    } else {
+      window.transitState.stationX = 2095;
+      window.transitState.trainX = 2050;
+    }
+
+    const origRAF = window.requestAnimationFrame.bind(window);
+    function drawWorldExtras() {
+      try {
+        const cabEl = document.getElementById('vehicleCabinScreen'); if ((!window.intState || !window.intState.active) && (!cabEl || cabEl.style.display !== 'flex')) {
+          const c = mainC;
+          const gCtx = c.getContext('2d');
+          const gY = c.height - 60;
+          const camX = typeof cameraX !== 'undefined' ? cameraX : 0;
+          const spd = typeof timeSpeed !== 'undefined' ? timeSpeed : 1;
+          const wMax = typeof WORLD_WIDTH !== 'undefined' ? WORLD_WIDTH : 36000;
+          const ts = window.transitState;
+          const gs = window.gtaState;
+
+          // 1. Railway Track along ground
+          gCtx.save();
+          gCtx.strokeStyle = '#94a3b8';
+          gCtx.lineWidth = 2.5;
+          gCtx.beginPath(); gCtx.moveTo(0, gY + 11); gCtx.lineTo(c.width, gY + 11); gCtx.stroke();
+          gCtx.restore();
+
+          // 2. Move & Draw Express Train
+          if (ts.trainStopTimer > 0) {
+            ts.trainStopTimer--;
+          } else {
+            ts.trainX += ts.trainSpeed * spd;
+            if (Math.abs(ts.trainX - ts.stationX) < 8) ts.trainStopTimer = 240;
+            if (ts.trainX > 2550) ts.trainX = 180; // Loops smoothly through city & station!
+          }
+
+          const trx = ts.trainX - camX;
+          if (trx > -280 && trx < c.width + 280) {
+            gCtx.save();
+            gCtx.translate(trx, gY + 9);
+            for (let coach = -1; coach <= 1; coach++) {
+              const cx = coach * 78;
+              gCtx.fillStyle = coach === 1 ? '#0284c7' : '#1e293b';
+              gCtx.strokeStyle = '#38bdf8'; gCtx.lineWidth = 2;
+              gCtx.beginPath(); gCtx.roundRect(cx - 35, -30, 70, 26, 4); gCtx.fill(); gCtx.stroke();
+              gCtx.fillStyle = '#fef08a';
+              for (let wx = -24; wx <= 18; wx += 14) gCtx.fillRect(cx + wx, -23, 9, 8);
+            }
+            gCtx.fillStyle = '#fde047';
+            gCtx.beginPath(); gCtx.arc(115, -14, 4.5, 0, Math.PI * 2); gCtx.fill();
+            gCtx.restore();
+          }
+
+          // Show Board Train button when near Train
+          var trRideBtn = document.getElementById('trainRideBtn');
+          var trRideBtn = document.getElementById('trainRideBtn'); if (trRideBtn && typeof avatarMode !== 'undefined' && avatarMode) {
+            if (Math.abs(ts.trainX - playerAv.x) < 170) {
+              if(trRideBtn) trRideBtn.style.display = 'inline-block';
+              trRideBtn.innerText = '🚆 Board Train';
+            } else {
+              if(trRideBtn) trRideBtn.style.display = 'none';
+            }
+          }
+
+          // 3. Draw Parked Bikes/Cars at Parking Lot + Moving City Bus & Cars
+          let closestVeh = null;
+          let minVehDist = 65;
+
+          gs.extraVehicles.forEach(v => {
+            if (gs.drivingVehicle !== v && !v.parked) {
+              v.x += v.dir * v.speed * spd;
+              if (v.x > 2500) v.dir = -1;
+              if (v.x < 280) v.dir = 1;
+            }
+            if (gs.drivingVehicle === v && typeof avatarMode !== 'undefined' && avatarMode) {
+              v.x = playerAv.x;
+              v.dir = playerAv.dir;
+              v.depthY = gs.depthY;
+              v.parked = false;
+            }
+
+            const d = Math.abs(v.x - playerAv.x);
+            if (d < minVehDist) { minVehDist = d; closestVeh = v; }
+
+            const vsx = v.x - camX;
+            const vy = gY + (v.depthY !== undefined ? v.depthY : 16);
+            if (vsx > -100 && vsx < c.width + 100) {
+              gCtx.save();
+              gCtx.translate(vsx, vy);
+              gCtx.scale(v.dir, 1);
+              if (v.type === 'bike') {
+                gCtx.fillStyle = '#0f172a'; gCtx.strokeStyle = '#38bdf8'; gCtx.lineWidth = 2;
+                gCtx.beginPath(); gCtx.arc(-11, -5, 5.5, 0, Math.PI * 2); gCtx.fill(); gCtx.stroke();
+                gCtx.beginPath(); gCtx.arc(11, -5, 5.5, 0, Math.PI * 2); gCtx.fill(); gCtx.stroke();
+                gCtx.fillStyle = v.color;
+                gCtx.beginPath(); gCtx.moveTo(-13, -8); gCtx.lineTo(2, -17); gCtx.lineTo(15, -9); gCtx.lineTo(4, -5); gCtx.closePath(); gCtx.fill();
+                gCtx.fillStyle = '#fef08a'; gCtx.fillRect(12, -11, 4, 3);
+              } else if (v.type === 'bus') {
+                gCtx.fillStyle = v.color; gCtx.strokeStyle = '#fef08a'; gCtx.lineWidth = 1.5;
+                gCtx.beginPath(); gCtx.roundRect(-40, -30, 80, 24, 4); gCtx.fill(); gCtx.stroke();
+                gCtx.fillStyle = '#0f172a';
+                for (let wx = -30; wx <= 22; wx += 14) gCtx.fillRect(wx, -25, 10, 8);
+                gCtx.fillStyle = '#111827';
+                gCtx.beginPath(); gCtx.arc(-22, -5, 6, 0, Math.PI * 2); gCtx.arc(22, -5, 6, 0, Math.PI * 2); gCtx.fill();
+              } else {
+                gCtx.fillStyle = v.color; gCtx.strokeStyle = '#e0f2fe'; gCtx.lineWidth = 1.5;
+                gCtx.beginPath(); gCtx.roundRect(-24, -17, 48, 12, 4); gCtx.fill(); gCtx.stroke();
+                gCtx.fillStyle = '#38bdf8';
+                gCtx.beginPath(); gCtx.moveTo(-13, -17); gCtx.lineTo(-6, -24); gCtx.lineTo(9, -24); gCtx.lineTo(15, -17); gCtx.closePath(); gCtx.fill();
+                gCtx.fillStyle = '#0f172a';
+                gCtx.beginPath(); gCtx.arc(-14, -5, 5, 0, Math.PI * 2); gCtx.arc(14, -5, 5, 0, Math.PI * 2); gCtx.fill();
+              }
+              gCtx.restore();
+            }
+          });
+
+          // 4. Always update Hijack / Ride Button visibility
+          const hBtn = document.getElementById('hijackBtn');
+          if (hBtn && typeof avatarMode !== 'undefined' && avatarMode) {
+            if (gs.drivingVehicle) {
+              hBtn.style.display = 'inline-block';
+              hBtn.innerText = '🚪 Exit ' + gs.drivingVehicle.type.toUpperCase();
+            } else if (closestVeh) {
+              window._nearestVehicle = closestVeh;
+              hBtn.style.display = 'inline-block';
+              hBtn.innerText = closestVeh.type === 'bike' ? '🏍️ Ride Bike' : (closestVeh.type === 'bus' ? '🚌 Hijack Bus' : '🚗 Hijack Car');
+            } else {
+              window._nearestVehicle = null;
+              hBtn.style.display = 'none';
+            }
+          }
+        }
+      } catch (e) {}
+      origRAF(drawWorldExtras);
+    }
+    origRAF(drawWorldExtras);
+  }, 400);
+})();
+
 </script>
 </body>
 </html>

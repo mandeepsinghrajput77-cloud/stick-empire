@@ -85,12 +85,12 @@
   <button id="recBtn" onclick="recordViralClip()" style="background:#991b1b; border-color:#facc15; padding:3px 7px;">🔴 REC 15s</button><button onclick="openStockMarket()" style="border-color:#4ade80; color:#4ade80; padding:3px 6px;">📈 Stocks</button><button onclick="openSpaceAgency()" style="border-color:#38bdf8; color:#38bdf8; padding:3px 6px;">🚀 Space</button><button onclick="openBeliefModal()" style="border-color:#fde047; color:#fde047; padding:3px 6px;">🕊️ Belief</button><button id="avatarToggleBtn" onclick="toggleAvatarMode()" style="border-color:#f97316; color:#f97316; padding:3px 6px;">🕹️ Avatar: OFF</button><button id="bgmBtn" onclick="toggleMusic()" style="border-color:#34d399; color:#34d399; padding:3px 6px;">🎵 Music: OFF</button><button onclick="openResearchLab()" style="border-color:#c084fc; color:#c084fc; padding:3px 6px;">🎓 Tech</button><button onclick="openWorldCup()" style="border-color:#facc15; color:#facc15; padding:3px 6px;">🏆 Cup</button><button onclick="openTvStudio()" id="tvHudBtn" style="background:#991b1b; border-color:#ef4444; color:#fff; padding:3px 8px;">📺 Live TV</button><button onclick="openModEditor()" style="border-color:#c084fc; padding:3px 7px;">🛠️ Mod</button><button onclick="goLandscape()" style="padding:3px 6px;">Full</button>
 </div>
 <div id="newsTicker"></div>
-<div id="disasterBar" style="display:none; position:fixed; top:100px; left:50%; transform:translateX(-50%); background:rgba(3,105,161,0.96); border:2px solid #38bdf8; padding:5px 12px; border-radius:9px; z-index:48; font-size:11px; font-weight:bold; align-items:center; gap:8px;">
+<div id="disasterBar" style="display:none; position:fixed; top:144px; left:50%; transform:translateX(-50%); background:rgba(3,105,161,0.96); border:2px solid #38bdf8; padding:4px 12px; border-radius:9px; z-index:47; font-size:11px; font-weight:bold; align-items:center; gap:8px; max-width:92vw;">
   <span id="disasterText">🌊 FLOOD ALERT! Citizens stranded!</span>
   <button onclick="dispatchRescueChopper()" style="background:#15803d; border-color:#4ade80; padding:4px 9px;">🚁 Send Rescue Chopper</button>
 </div>
 
-<div id="threatBar" style="display:none; position:fixed; top:64px; left:50%; transform:translateX(-50%); background:rgba(15,23,42,0.95); border:1px solid #ef4444; padding:4px 10px; border-radius:9px; z-index:48; font-size:11px; font-weight:bold; align-items:center; gap:6px; flex-wrap:wrap; justify-content:center;">
+<div id="threatBar" style="display:none; position:fixed; top:58px; left:50%; transform:translateX(-50%); background:rgba(15,23,42,0.96); border:1px solid #ef4444; padding:4px 10px; border-radius:9px; z-index:49; font-size:11px; font-weight:bold; align-items:center; gap:6px; flex-wrap:wrap; justify-content:center; max-width:92vw;">
   <span id="threatLocText">🚨 Terrorist Detected!</span>
   <button onclick="locateThreat()" style="background:#1e293b; border-color:#fde047; padding:3px 7px;">📍 Locate</button>
   <button onclick="dispatchPoliceToThreat()" style="background:#1d4ed8; border-color:#38bdf8; padding:3px 7px;">🚓 Send Police</button>
@@ -187,7 +187,7 @@
 </div>
 
 
-<div id="scamBar" style="display:none; position:fixed; top:104px; left:50%; transform:translateX(-50%); background:rgba(126,34,206,0.96); border:2px solid #facc15; padding:5px 12px; border-radius:9px; z-index:48; font-size:11px; font-weight:bold; align-items:center; gap:8px;">
+<div id="scamBar" style="display:none; position:fixed; top:102px; left:50%; transform:translateX(-50%); background:rgba(126,34,206,0.96); border:2px solid #facc15; padding:4px 12px; border-radius:9px; z-index:48; font-size:11px; font-weight:bold; align-items:center; gap:8px; max-width:92vw;">
   <span id="scamText">⚖️ CORRUPTION ALERT: Officer embezzling funds at Bank!</span>
   <button onclick="conductCbiRaid()" style="background:#dc2626; border-color:#fde047; padding:4px 9px;">🚔 Anti-Corruption Raid!</button>
 </div>
@@ -1546,7 +1546,7 @@ function buyJet() { if (treasury >= 900) { treasury -= 900; myJets++; } }
 function buyAirDefense() { if (treasury >= 1500) { treasury -= 1500; myAirDef++; showNews('🛡️ Anti-Missile Air Defense Deployed!'); } }
 function toggleSpeed() { timeSpeed = timeSpeed === 1 ? 5 : 1; document.getElementById('spdBtn').innerText = timeSpeed + 'x'; }
 
-function drawStickman(wx, y, color, phase, hasGun = false, gear = '') {
+function oldDrawStickman(wx, y, color, phase, hasGun = false, gear = '') {
   const sx = wx - cameraX;
   if (sx < -30 || sx > canvas.width + 30) return;
   ctx.strokeStyle = color; ctx.lineWidth = 2.2;
@@ -1689,7 +1689,7 @@ function update() {
   });
 
   borderGuards = Math.min(borderGuards, myTotalArmy); const visSol = Math.min(10, borderGuards);
-  for (let i = 0; i < visSol; i++) drawStickman(borderX - 35 - i * 18, groundY, '#38bdf8', Date.now() * 0.006, true, 'army');
+  for (let i = 0; i < visSol; i++) drawStickman(borderX - 38 - i * 24, groundY, "#00e5ff", Date.now()*0.005 + i, true, "guard") * 0.006, true, 'army');
 
   // Random Terrorist Raid in City/Border
   if (Math.random() < 0.0012 * timeSpeed && terrorists.length === 0) {
@@ -1748,14 +1748,17 @@ function update() {
     drawStickman(tr.x, groundY, '#ef4444', Date.now()*0.012, true, 'terror');
     const tsx = tr.x - cameraX;
     if (tsx > -30 && tsx < canvas.width + 30) {
-      ctx.fillStyle = '#ef4444'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(satellites > 0 ? '🛰️ LOCKED: TERRORIST' : '⚠️ TERRORIST', tsx, groundY - 38);
+      if (t === 0) {
+    ctx.fillStyle = "#facc15"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
+    const tag = satellites > 0 ? "🎯 LOCKED: TERRORIST SQUAD (" + terrorists.length + ")" : "⚠️ TERRORIST SQUAD (" + terrorists.length + ")";
+    ctx.fillText(tag, tsx + 25, groundY - 72);
+  }
     if (satellites > 0 && tsx > -30 && tsx < canvas.width + 30) {
       ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(tsx, 50); ctx.lineTo(tsx, groundY - 38); ctx.stroke();
     }
-      ctx.fillStyle = '#000'; ctx.fillRect(tsx - 12, groundY - 34, 24, 3);
-      ctx.fillStyle = '#ef4444'; ctx.fillRect(tsx - 12, groundY - 34, 24 * Math.max(0, tr.hp/100), 3);
+      ctx.fillStyle = '#000'; ctx.fillRect(tsx - 12, groundY - 62, 24, 3);
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(tsx - 12, groundY - 62, 24 * Math.max(0, tr.hp/100), 3);
     }
     if (policeCount > 0 && Math.abs(tr.x - policeCar.x) < 75) {
       tr.hp -= (0.8 + policeCount * 0.2) * timeSpeed;
@@ -2068,6 +2071,96 @@ loadGame(); if (treasury < 500) treasury = 5000; if (myTotalArmy < 5) myTotalArm
 setInterval(saveGame, 5000);
 update();
 
+
+function drawStickman(x, y, color, phase = 0, hasGun = false, role = "") {
+  const sx = x - cameraX;
+  if (sx < -60 || sx > canvas.width + 60) return;
+  ctx.save();
+  ctx.translate(sx, y);
+
+  const isEnemy = role === "terrorist" || color === "#ef4444" || color === "#f97316";
+  const isPolice = color === "#60a5fa";
+  const isCommand = color === "#4ade80" || color === "#facc15";
+  const mainCol = isEnemy ? "#ff2a2a" : (isPolice ? "#38bdf8" : (isCommand ? color : "#00e5ff"));
+  const darkCol = isEnemy ? "#450a0a" : "#082f49";
+  const dir = isEnemy ? -1 : 1;
+
+  ctx.shadowColor = mainCol;
+  ctx.shadowBlur = 11;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  const swing = Math.sin(phase * 14) * 5;
+
+  // Muscular Legs
+  ctx.strokeStyle = mainCol;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(-3, -20); ctx.lineTo(-7 - swing, -10); ctx.lineTo(-9 - swing, 0);
+  ctx.moveTo(3, -20); ctx.lineTo(7 + swing, -10); ctx.lineTo(9 + swing, 0);
+  ctx.stroke();
+
+  // Armored Torso
+  ctx.fillStyle = darkCol;
+  ctx.strokeStyle = mainCol;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(-7, -39); ctx.lineTo(7, -39);
+  ctx.lineTo(4.5, -20); ctx.lineTo(-4.5, -20);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  // Golden Cross-Strap & Belt
+  ctx.strokeStyle = isEnemy ? "#fb923c" : "#facc15";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(-5, -22); ctx.lineTo(5, -22);
+  if (!isEnemy) { ctx.moveTo(-5, -37); ctx.lineTo(4, -22); }
+  ctx.stroke();
+
+  // Glowing Head
+  ctx.fillStyle = darkCol;
+  ctx.strokeStyle = mainCol;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(0, -47, 6.8, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+
+  // Military Officer Cap / Enemy Beret
+  ctx.fillStyle = mainCol;
+  ctx.beginPath();
+  if (!isEnemy) {
+    ctx.ellipse(0, -52.5, 8.5, 3.2, 0, Math.PI, 0);
+    ctx.fill();
+    ctx.fillRect(-6 * dir, -52.5, 14 * dir, 1.8);
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath(); ctx.arc(2 * dir, -54, 1.4, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.ellipse(1, -52.5, 8, 3.5, 0.25, Math.PI, 0);
+    ctx.fill();
+  }
+
+  // Arms & Assault Rifle
+  ctx.strokeStyle = mainCol;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, -36);
+  ctx.lineTo(9 * dir, -31);
+  ctx.stroke();
+
+  if (hasGun || isEnemy || isPolice || isCommand) {
+    ctx.shadowBlur = 4;
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(3 * dir, -31);
+    ctx.lineTo(20 * dir, -31);
+    ctx.moveTo(8 * dir, -31);
+    ctx.lineTo(7 * dir, -26.5);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 </script>
 </body>
 </html>

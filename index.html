@@ -1689,7 +1689,7 @@ function update() {
   });
 
   borderGuards = Math.min(borderGuards, myTotalArmy); const visSol = Math.min(10, borderGuards);
-  for (let i = 0; i < visSol; i++) drawStickman(borderX - 38 - i * 24, groundY, "#00e5ff", Date.now()*0.005 + i, true, "guard") * 0.006, true, 'army');
+  for (let i = 0; i < visSol; i++) drawStickman(borderX - 38 - i * 24, groundY, "#00e5ff", Date.now()*0.005 + i, true, "guard");
 
   // Random Terrorist Raid in City/Border
   if (Math.random() < 0.0012 * timeSpeed && terrorists.length === 0) {
